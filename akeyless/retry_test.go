@@ -486,9 +486,17 @@ func TestRetryReadNotFoundRemovesFromState(t *testing.T) {
 	captureWaits(t)
 
 	t.Run("404 removes the item from state", func(t *testing.T) {
-		diags, id := runRead(t, nil, func() error { return apiError(http.StatusNotFound, "") })
+		diags, id := runRead(t, nil, itemNotFound)
 		if diags.HasError() || id != "" {
 			t.Errorf("diags=%v id=%q want no error and empty id", diags, id)
+		}
+	})
+
+	t.Run("404 that is not item not found is kept", func(t *testing.T) {
+		// For example a missing endpoint on an older Gateway, or a missing related item.
+		diags, id := runRead(t, nil, func() error { return apiError(http.StatusNotFound, "") })
+		if !diags.HasError() || id != "item" {
+			t.Errorf("diags=%v id=%q want an error and id kept", diags, id)
 		}
 	})
 
@@ -496,7 +504,7 @@ func TestRetryReadNotFoundRemovesFromState(t *testing.T) {
 		r := &schema.Resource{
 			Schema: map[string]*schema.Schema{},
 			ReadContext: func(context.Context, *schema.ResourceData, interface{}) diag.Diagnostics {
-				return common.DiagnosticsFromErr(apiError(http.StatusNotFound, ""))
+				return common.DiagnosticsFromErr(itemNotFound())
 			},
 		}
 		EnableResourceRetry(r)
@@ -525,7 +533,7 @@ func TestRetryReadNotFoundRemovesFromState(t *testing.T) {
 		diags, id := runRead(t, retry, func() error {
 			calls++
 			if calls == 1 {
-				return apiError(http.StatusNotFound, "")
+				return itemNotFound()
 			}
 			return nil
 		})
@@ -599,6 +607,12 @@ func apiError(status int, retryAfter string) error {
 		resp.Header.Set("Retry-After", retryAfter)
 	}
 	return common.HandleError("can't create item", resp, errors.New(http.StatusText(status)))
+}
+
+// itemNotFound returns the error a Read gets when the item was deleted, with the Gateway's not found text.
+func itemNotFound() error {
+	resp := &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{}}
+	return common.HandleError("can't get item", resp, errors.New("Failed to get item. Status 404 Not Found, Error: NotFound."))
 }
 
 // runResourceOpErr wraps a Create that fails failCount times with newErr(), then succeeds.

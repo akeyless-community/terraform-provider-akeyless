@@ -361,15 +361,16 @@ func wrapRead(plain func(*schema.ResourceData, interface{}) error, withCtx func(
 	}
 }
 
-// isNotFound reports whether err is an HTTP 404 from the Akeyless API.
+// isNotFound reports whether err is an HTTP 404 that says the item itself was not found.
+// A 404 alone is not enough: the Gateway also returns 404 for a missing endpoint or a missing related item.
 func isNotFound(err error) bool {
 	var apiErr *common.APIError
 	if errors.As(err, &apiErr) {
-		return apiErr.StatusCode == http.StatusNotFound
+		return apiErr.StatusCode == http.StatusNotFound && strings.Contains(err.Error(), "NotFound")
 	}
 	// Some reads return the SDK error as is. Its message is the HTTP status, for example "404 Not Found".
 	var sdkErr *akeyless_api.GenericOpenAPIError
-	return errors.As(err, &sdkErr) && strings.HasPrefix(sdkErr.Error(), "404 ")
+	return errors.As(err, &sdkErr) && strings.HasPrefix(sdkErr.Error(), "404 ") && strings.Contains(string(sdkErr.Body()), "NotFound")
 }
 
 // skipRetryOnlyUpdate stores a change of only the retry block without calling the update API.
