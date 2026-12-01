@@ -30,6 +30,40 @@ provider "akeyless" {
 //    access_key = ""
   }
 
+//  aws_iam_login {
+//    access_id = ""
+//  }
+
+//  azure_ad_login {
+//    access_id = ""
+//  }
+
+//  cert_login {
+//    access_id = ""
+//    cert_data = ""
+//    key_data = ""
+//  }
+
+//  email_login {
+//    admin_email = ""
+//    admin_password = ""
+//  }
+
+//  gcp_login {
+//    access_id = ""
+//    audience = ""
+//  }
+
+//  jwt_login {
+//    access_id = ""
+//    jwt = ""
+//  }
+
+//  uid_login {
+//    access_id = ""
+//    uid_token = ""
+//  }
+
   # Optional: default retry for all resources. A resource retry {} block overrides it.
   # See the Customized Retry guide.
   # retry {
@@ -38,45 +72,18 @@ provider "akeyless" {
   # }
 }
 
-resource "akeyless_auth_method" "api_key" {
-  path = "terraform-tests/auth-method-api-key-demo"
-  api_key {
-  }
-
-//  saml {
-//    idp_metadata_url = ""
-//    unique_identifier = ""
-//  }
-
-//  aws_iam {
-//    bound_aws_account_id = ""
-//    bound_arn = ""
-//  }
-
-//  azure_ad {
-//    bound_tenant_id = ""
-//    jwks_uri = ""
-//    custom_audience = ""
-//    custom_issuer = ""
-//  }
-
-//  gcp {
-//    service_account_creds_data = ""
-//    iam {
-//      bound_service_accounts = ["110114356712893329431"]
-//    }
-//  }
-
+resource "akeyless_auth_method_api_key" "api_key" {
+  name = "terraform-tests/auth-method-api-key-demo"
 }
 
 resource "akeyless_role" "role" {
   depends_on = [
-    akeyless_auth_method.api_key
+    akeyless_auth_method_api_key.api_key
   ]
   name = "terraform-tests/demo-role"
 
   assoc_auth_method {
-    am_name = akeyless_auth_method.api_key.id
+    am_name = akeyless_auth_method_api_key.api_key.id
     sub_claims = {
       "groups" = "developers,readers"
       "users" = "bob"
@@ -104,10 +111,12 @@ data "akeyless_secret" "secret" {
 
 output "secret" {
   value = data.akeyless_secret.secret
+  sensitive = true
 }
 
 output "auth_method" {
-  value = akeyless_auth_method.api_key
+  value = akeyless_auth_method_api_key.api_key
+  sensitive = true
 }
 ```
 
@@ -123,7 +132,7 @@ output "auth_method" {
 - `cert_login` (Block List) A configuration block, described below, that attempts to authenticate using Certificate authentication.  The Certificate and the Private key can be provided as a command line variable or it will be pulled out of an environment variable named AKEYLESS_AUTH_CERT and AKEYLESS_AUTH_KEY. (see [below for nested schema](#nestedblock--cert_login))
 - `email_login` (Block List) A configuration block, described below, that attempts to authenticate using email and password. (see [below for nested schema](#nestedblock--email_login))
 - `gcp_login` (Block List) A configuration block, described below, that attempts to authenticate using GCP-IAM authentication credentials. (see [below for nested schema](#nestedblock--gcp_login))
-- `jwt_login` (Block List) A configuration block, described below, that attempts to authenticate using JWT authentication.  The JWT can be provided as a command line variable or it will be pulled out of an environment variable named AKEYLESS_AUTH_JWT. (see [below for nested schema](#nestedblock--jwt_login))
+- `jwt_login` (Block List) A configuration block, described below, that attempts to authenticate using JWT authentication.  The access ID and JWT can be provided as command line variables or they will be pulled out of environment variables named AKEYLESS_ACCESS_ID and AKEYLESS_AUTH_JWT. (see [below for nested schema](#nestedblock--jwt_login))
 - `retry` (Block List, Max: 1) Default retry for all resources when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. A resource retry block overrides it. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `token_login` (Block List) A configuration block, described below, that attempts to authenticate using akeyless token. The token can be provided as a command line variable or it will be pulled out of an environment variable named AKEYLESS_AUTH_TOKEN. (see [below for nested schema](#nestedblock--token_login))
 - `uid_login` (Block List) A configuration block, described below, that attempts to authenticate using Universal Identity authentication. (see [below for nested schema](#nestedblock--uid_login))
@@ -192,12 +201,9 @@ Optional:
 <a id="nestedblock--jwt_login"></a>
 ### Nested Schema for `jwt_login`
 
-Required:
-
-- `access_id` (String)
-
 Optional:
 
+- `access_id` (String)
 - `jwt` (String, Sensitive)
 
 
