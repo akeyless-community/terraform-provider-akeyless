@@ -9,7 +9,7 @@ Contributions are welcome via GitHub pull requests. This document outlines the p
 
 ### Technical Requirements
 
-1. Changes to the provider source require a version bump following [semver](https://semver.org/) principles. See [Immutability](#immutability) and [Versioning](#versioning) below.
+1. Changes to the provider source or its documentation require a version bump following [semver](https://semver.org/) principles. See [Immutability](#immutability) and [Versioning](#versioning) below.
 
 2. All resources and data sources must be documented. See [Documentation](#documentation) below.
 
@@ -17,9 +17,7 @@ Contributions are welcome via GitHub pull requests. This document outlines the p
 
 ### Immutability
 
-Version releases must be immutable. Any change to the released provider (non-test `.go` files, `go.mod`, `go.sum`, `.goreleaser.yml`) warrants a version bump. Other changes (documentation, examples, tests, CI) do not require one, and are included in the next release.
-
-Note that the [Terraform Registry](https://registry.terraform.io/providers/akeyless-community/akeyless/latest/docs) publishes documentation from release tags, so documentation changes appear there only after the next release. Bump the version if a documentation change needs to be published right away.
+Version releases must be immutable. Any change to the released provider (non-test `.go` files, `go.mod`, `go.sum`, `.goreleaser.yml`) or to the `docs/` folder warrants a version bump, since the [Terraform Registry](https://registry.terraform.io/providers/akeyless-community/akeyless/latest/docs) publishes documentation from release tags. Other changes (examples, tests, CI) do not require one, and are included in the next release.
 
 ### Documentation
 
