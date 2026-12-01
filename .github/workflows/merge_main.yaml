@@ -22,8 +22,14 @@ jobs:
           git config user.name "$GITHUB_ACTOR"
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
 
-      - name: Git Tag 
+      - name: Git Tag
         run: |
-          version=$(cat "${GITHUB_WORKSPACE}/version" | sed -n '/v[0-9]\{1,\}.[0-9]\{1,\}.[0-9]\{1,\}/p')
-          git tag -a $version -m "tagged $version"
-          git push origin $version 
+          source .github/scripts/common.sh
+          version=$(parse_version < "${GITHUB_WORKSPACE}/version")
+          [[ -z "$version" ]] && die "Failed to retrieve version"
+          if [[ -n "$(git ls-remote --tags origin "refs/tags/${version}")" ]]; then
+            echo "Tag ${version} already exists, skipping release"
+            exit 0
+          fi
+          git tag -a "$version" -m "tagged $version"
+          git push origin "$version"

@@ -16,6 +16,11 @@ function die() {
   exit 1
 }
 
+# Reads a version file from stdin and prints the version line.
+function parse_version() {
+  sed -n '/v[0-9]\{1,\}.[0-9]\{1,\}.[0-9]\{1,\}/p'
+}
+
 function validate_semver {
   local version=$1
   

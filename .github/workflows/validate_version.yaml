@@ -21,6 +21,8 @@ jobs:
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
 
       - name: Validate Release Version
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: .github/scripts/validate_release_version.sh
 
   test-non-gateway:

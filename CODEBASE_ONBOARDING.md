@@ -436,15 +436,15 @@ sequenceDiagram
 
 ### Versioning
 - Follow [semantic versioning](https://semver.org/)
-- Update the `version` file with each change
-- Version bump is required even for documentation-only changes (immutability principle)
+- Update the `version` file with each change to the released provider (non-test `.go` files, `go.mod`, `go.sum`, `.goreleaser.yml`)
+- Documentation, example, test, and CI changes do not require a version bump and are released with the next version
 
 ### Pull Request Process
 1. Fork the repository
 2. Create a feature branch
 3. Implement changes with tests and documentation
 4. Run `make fmtcheck` and `make testacc`
-5. Update `version` file
+5. Update `version` file (if the released provider changed)
 6. Submit pull request with clear description
 
 ## Additional Resources
