@@ -1,0 +1,137 @@
+name: Validate Release
+
+# Jobs in this workflow must not be required status checks: skipped workflows never report a status.
+on:
+  pull_request:
+    paths:
+      - '**.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'docker-compose.test.yml'
+      - '.github/workflows/validate_release.yaml'
+
+jobs:
+  test-non-gateway:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.AKEYLESS_CI_GITHUB_TOKEN }}
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+
+      - name: Set up GO
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+        id: go
+
+      - name: Run Non-Gateway Tests
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          AKEYLESS_GATEWAY: https://api.akeyless.io
+          TF_ACC_GCP_SERVICE_ACCOUNT: ${{ secrets.TF_ACC_GCP_SERVICE_ACCOUNT }}
+          TF_ACC_GCP_BOUND_SERVICE_ACC: ${{ secrets.TF_ACC_GCP_BOUND_SERVICE_ACC }}
+        run: |
+          TF_ACC=1 go test ./akeyless/tests/no_gateway/ ./akeyless/common/ -v -count 1 -parallel 4 -timeout 120m
+          # Retry and login unit tests live in package akeyless (they test unexported internals); run them by name.
+          go test ./akeyless/ -run 'TestRetry|Login_|LoginBlock_' -v -count 1
+
+  test-gateway-items:
+    # The tests share one account and gateway cluster, so concurrent runs see each other's changes.
+    concurrency:
+      group: test-gateway-items
+      cancel-in-progress: false
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.AKEYLESS_CI_GITHUB_TOKEN }}
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+
+      - name: Set up GO
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+        id: go
+
+      - name: Start test infrastructure
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+        run: docker compose -f docker-compose.test.yml up -d --wait
+
+      - name: Run Gateway Item Tests
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          AKEYLESS_GATEWAY: http://localhost:8081
+        run: |
+          TF_ACC=1 go test ./akeyless/tests/gateway/ -v -count 1 -parallel 1 -timeout 120m
+
+      - name: Dump gateway logs
+        if: failure()
+        run: docker compose -f docker-compose.test.yml logs akeyless-gateway --tail 200
+
+      - name: Tear down test infrastructure
+        if: always()
+        run: docker compose -f docker-compose.test.yml down -v
+
+  test-gateway-config:
+    # The tests share one account and gateway cluster, so concurrent runs see each other's changes.
+    concurrency:
+      group: test-gateway-config
+      cancel-in-progress: false
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.AKEYLESS_CI_GITHUB_TOKEN }}
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+
+      - name: Set up GO
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+        id: go
+
+      - name: Start test infrastructure
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+        run: docker compose -f docker-compose.test.yml --profile gateway-config up -d --wait
+
+      - name: Run Gateway Config Tests
+        env:
+          AKEYLESS_ACCESS_ID: ${{ secrets.AKEYLESS_ACCESS_ID }}
+          AKEYLESS_ACCESS_KEY: ${{ secrets.AKEYLESS_ACCESS_KEY }}
+          AKEYLESS_GATEWAY: http://localhost:9081
+          CLUSTER_NAME: gateway-config-tests
+        run: |
+          TF_ACC=1 go test ./akeyless/tests/gateway_config/ -v -count 1 -parallel 1 -timeout 120m
+
+      - name: Dump gateway logs
+        if: failure()
+        run: docker compose -f docker-compose.test.yml --profile gateway-config logs akeyless-gateway-config --tail 200
+
+      - name: Tear down test infrastructure
+        if: always()
+        run: docker compose -f docker-compose.test.yml --profile gateway-config down -v
