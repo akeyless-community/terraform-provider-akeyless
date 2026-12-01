@@ -31,6 +31,8 @@ RabbitMQ dynamic secret resource
 - `password_length` (String) The length of the password to be generated
 - `producer_encryption_key_name` (String) Dynamic producer encryption key
 - `rabbitmq_admin_pwd` (String, Sensitive) RabbitMQ Admin password
+- `rabbitmq_admin_pwd_wo` (String, Sensitive) rabbitmq_admin_pwd (write-only, not stored in state). Requires Terraform 1.11+. Bump rabbitmq_admin_pwd_wo_version to change it.
+- `rabbitmq_admin_pwd_wo_version` (Number) Version trigger for rabbitmq_admin_pwd_wo. Increment to update the value.
 - `rabbitmq_admin_user` (String) RabbitMQ Admin User
 - `rabbitmq_server_uri` (String) Server URI
 - `rabbitmq_user_conf_permission` (String) User configuration permission
@@ -38,6 +40,7 @@ RabbitMQ dynamic secret resource
 - `rabbitmq_user_tags` (String) User Tags
 - `rabbitmq_user_vhost` (String) User Virtual Host
 - `rabbitmq_user_write_permission` (String) User write permission
+- `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `secure_access_enable` (String) Enable/Disable secure remote access [true/false]
 - `secure_access_url` (String) Destination URL to inject secrets
 - `secure_access_web` (Boolean) Enable Web Secure Remote Access
@@ -51,5 +54,16 @@ RabbitMQ dynamic secret resource
 ### Read-Only
 
 - `id` (String) The ID of this resource.
+
+<a id="nestedblock--retry"></a>
+### Nested Schema for `retry`
+
+Optional:
+
+- `error_message_regex` (List of String) Regular expressions matched against the error message. If any matches, the operation is retried.
+- `interval_seconds` (Number) Wait before the first retry, in seconds. The wait doubles on each retry.
+- `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
+- `max_retries` (Number) Maximum number of retries after the first attempt.
+- `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
 
 

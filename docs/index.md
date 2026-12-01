@@ -29,47 +29,61 @@ provider "akeyless" {
 //    access_id = ""
 //    access_key = ""
   }
+
+//  aws_iam_login {
+//    access_id = ""
+//  }
+
+//  azure_ad_login {
+//    access_id = ""
+//  }
+
+//  cert_login {
+//    access_id = ""
+//    cert_data = ""
+//    key_data = ""
+//  }
+
+//  email_login {
+//    admin_email = ""
+//    admin_password = ""
+//  }
+
+//  gcp_login {
+//    access_id = ""
+//    audience = ""
+//  }
+
+//  jwt_login {
+//    access_id = ""
+//    jwt = ""
+//  }
+
+//  uid_login {
+//    access_id = ""
+//    uid_token = ""
+//  }
+
+  # Optional: default retry for all resources. A resource retry {} block overrides it.
+  # See the Customized Retry guide.
+  # retry {
+  #   retry_on_status_codes = [429, 503]
+  #   error_message_regex   = ["Too Many Requests"]
+  # }
 }
 
-resource "akeyless_auth_method" "api_key" {
-  path = "terraform-tests/auth-method-api-key-demo"
-  api_key {
-  }
-
-//  saml {
-//    idp_metadata_url = ""
-//    unique_identifier = ""
-//  }
-
-//  aws_iam {
-//    bound_aws_account_id = ""
-//    bound_arn = ""
-//  }
-
-//  azure_ad {
-//    bound_tenant_id = ""
-//    jwks_uri = ""
-//    custom_audience = ""
-//    custom_issuer = ""
-//  }
-
-//  gcp {
-//    service_account_creds_data = ""
-//    iam {
-//      bound_service_accounts = ["110114356712893329431"]
-//    }
-//  }
-
+resource "akeyless_auth_method_api_key" "api_key" {
+  name = "terraform-tests/auth-method-api-key-demo"
 }
 
 resource "akeyless_role" "role" {
   depends_on = [
-    akeyless_auth_method.api_key
+    akeyless_auth_method_api_key.api_key
   ]
   name = "terraform-tests/demo-role"
 
   assoc_auth_method {
-    am_name = akeyless_auth_method.api_key.id
+    am_name = akeyless_auth_method_api_key.api_key.id
     sub_claims = {
       "groups" = "developers,readers"
       "users" = "bob"
@@ -97,10 +111,12 @@ data "akeyless_secret" "secret" {
 
 output "secret" {
   value = data.akeyless_secret.secret
+  sensitive = true
 }
 
 output "auth_method" {
-  value = akeyless_auth_method.api_key
+  value = akeyless_auth_method_api_key.api_key
+  sensitive = true
 }
 ```
 
@@ -116,14 +132,15 @@ output "auth_method" {
 - `cert_login` (Block List) A configuration block, described below, that attempts to authenticate using Certificate authentication.  The Certificate and the Private key can be provided as a command line variable or it will be pulled out of an environment variable named AKEYLESS_AUTH_CERT and AKEYLESS_AUTH_KEY. (see [below for nested schema](#nestedblock--cert_login))
 - `email_login` (Block List) A configuration block, described below, that attempts to authenticate using email and password. (see [below for nested schema](#nestedblock--email_login))
 - `gcp_login` (Block List) A configuration block, described below, that attempts to authenticate using GCP-IAM authentication credentials. (see [below for nested schema](#nestedblock--gcp_login))
-- `jwt_login` (Block List) A configuration block, described below, that attempts to authenticate using JWT authentication.  The JWT can be provided as a command line variable or it will be pulled out of an environment variable named AKEYLESS_AUTH_JWT. (see [below for nested schema](#nestedblock--jwt_login))
+- `jwt_login` (Block List) A configuration block, described below, that attempts to authenticate using JWT authentication.  The access ID and JWT can be provided as command line variables or they will be pulled out of environment variables named AKEYLESS_ACCESS_ID and AKEYLESS_AUTH_JWT. (see [below for nested schema](#nestedblock--jwt_login))
+- `retry` (Block List, Max: 1) Default retry for all resources when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. A resource retry block overrides it. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `token_login` (Block List) A configuration block, described below, that attempts to authenticate using akeyless token. The token can be provided as a command line variable or it will be pulled out of an environment variable named AKEYLESS_AUTH_TOKEN. (see [below for nested schema](#nestedblock--token_login))
 - `uid_login` (Block List) A configuration block, described below, that attempts to authenticate using Universal Identity authentication. (see [below for nested schema](#nestedblock--uid_login))
 
 <a id="nestedblock--api_key_login"></a>
 ### Nested Schema for `api_key_login`
 
-Required:
+Optional:
 
 - `access_id` (String)
 - `access_key` (String, Sensitive)
@@ -163,10 +180,10 @@ Optional:
 <a id="nestedblock--email_login"></a>
 ### Nested Schema for `email_login`
 
-Required:
+Optional:
 
 - `admin_email` (String)
-- `admin_password` (String)
+- `admin_password` (String, Sensitive)
 
 
 <a id="nestedblock--gcp_login"></a>
@@ -184,16 +201,28 @@ Optional:
 <a id="nestedblock--jwt_login"></a>
 ### Nested Schema for `jwt_login`
 
-Required:
+Optional:
 
 - `access_id` (String)
 - `jwt` (String, Sensitive)
 
 
+<a id="nestedblock--retry"></a>
+### Nested Schema for `retry`
+
+Optional:
+
+- `error_message_regex` (List of String) Regular expressions matched against the error message. If any matches, the operation is retried.
+- `interval_seconds` (Number) Wait before the first retry, in seconds. The wait doubles on each retry.
+- `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
+- `max_retries` (Number) Maximum number of retries after the first attempt.
+- `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
+
+
 <a id="nestedblock--token_login"></a>
 ### Nested Schema for `token_login`
 
-Required:
+Optional:
 
 - `token` (String, Sensitive)
 
@@ -201,10 +230,7 @@ Required:
 <a id="nestedblock--uid_login"></a>
 ### Nested Schema for `uid_login`
 
-Required:
-
-- `uid_token` (String, Sensitive)
-
 Optional:
 
 - `access_id` (String)
+- `uid_token` (String, Sensitive)

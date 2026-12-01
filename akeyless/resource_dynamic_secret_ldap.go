@@ -6,6 +6,7 @@ import (
 
 	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
 	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/common"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -18,6 +19,9 @@ func resourceDynamicSecretLdap() *schema.Resource {
 		Delete:      resourceDynamicSecretLdapDelete,
 		Importer: &schema.ResourceImporter{
 			State: resourceDynamicSecretLdapImport,
+		},
+		ValidateRawResourceConfigFuncs: []schema.ValidateRawResourceConfigFunc{
+			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("bind_dn_password"), cty.GetAttrPath("bind_dn_password_wo")),
 		},
 		Schema: map[string]*schema.Schema{
 			"ara_enabled": {
@@ -65,6 +69,20 @@ func resourceDynamicSecretLdap() *schema.Resource {
 				Optional:    true,
 				Sensitive:   true,
 				Description: "Bind DN Password",
+			},
+			"bind_dn_password_wo": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				RequiredWith: []string{"bind_dn_password_wo_version"},
+				Sensitive:    true,
+				WriteOnly:    true,
+				Description:  "Bind DN Password (write-only, not stored in state). Requires Terraform 1.11+. Bump bind_dn_password_wo_version to change it.",
+			},
+			"bind_dn_password_wo_version": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				RequiredWith: []string{"bind_dn_password_wo"},
+				Description:  "Version trigger for bind_dn_password_wo. Increment to update the password.",
 			},
 			"custom_username_template": {
 				Type:        schema.TypeString,
@@ -134,6 +152,11 @@ func resourceDynamicSecretLdap() *schema.Resource {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Description: "Enable/Disable secure remote access [true/false]",
+			},
+			"secure_access_enforce_hosts_restriction": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Enforce connections only to allowed Secure Remote Access hosts",
 			},
 			"secure_access_host": {
 				Type:        schema.TypeSet,
@@ -211,7 +234,7 @@ func resourceDynamicSecretLdapCreate(d *schema.ResourceData, m interface{}) erro
 	tags := common.ExpandStringList(tagsSet.List())
 	providerType := d.Get("provider_type").(string)
 	bindDn := d.Get("bind_dn").(string)
-	bindDnPassword := d.Get("bind_dn_password").(string)
+	bindDnPassword := common.EffectiveSecretValue(d, "bind_dn_password", "bind_dn_password_wo")
 	customUsernameTemplate := d.Get("custom_username_template").(string)
 	externalUsername := d.Get("external_username").(string)
 	fixedUserClaimKeyname := d.Get("fixed_user_claim_keyname").(string)
@@ -292,6 +315,9 @@ func resourceDynamicSecretLdapCreate(d *schema.ResourceData, m interface{}) erro
 		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_enforce_hosts_restriction"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessEnforceHostsRestriction, raw.True())
 		}
 	}
 	_, resp, err := client.GatewayCreateProducerLdap(ctx).Body(body).Execute()
@@ -387,6 +413,12 @@ func resourceDynamicSecretLdapRead(d *schema.ResourceData, m interface{}) error 
 	if err = setDynamicSecretPasswordPolicyReadFields(d, rOut); err != nil {
 		return err
 	}
+	if sra := rOut.SecureRemoteAccessDetails; sra != nil {
+		err = d.Set("secure_access_enforce_hosts_restriction", sra.GetEnforceHostsRestriction())
+		if err != nil {
+			return err
+		}
+	}
 
 	d.SetId(path)
 
@@ -405,7 +437,7 @@ func resourceDynamicSecretLdapUpdate(d *schema.ResourceData, m interface{}) erro
 	tags := common.ExpandStringList(tagsSet.List())
 	providerType := d.Get("provider_type").(string)
 	bindDn := d.Get("bind_dn").(string)
-	bindDnPassword := d.Get("bind_dn_password").(string)
+	bindDnPassword := common.EffectiveSecretValue(d, "bind_dn_password", "bind_dn_password_wo")
 	customUsernameTemplate := d.Get("custom_username_template").(string)
 	externalUsername := d.Get("external_username").(string)
 	fixedUserClaimKeyname := d.Get("fixed_user_claim_keyname").(string)
@@ -486,6 +518,9 @@ func resourceDynamicSecretLdapUpdate(d *schema.ResourceData, m interface{}) erro
 		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_enforce_hosts_restriction"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessEnforceHostsRestriction, raw.True())
 		}
 	}
 	_, resp, err := client.GatewayUpdateProducerLdap(ctx).Body(body).Execute()

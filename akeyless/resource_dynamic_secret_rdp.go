@@ -8,6 +8,7 @@ import (
 
 	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
 	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/common"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -20,6 +21,9 @@ func resourceDynamicSecretRdp() *schema.Resource {
 		Delete:      resourceDynamicSecretRdpDelete,
 		Importer: &schema.ResourceImporter{
 			State: resourceDynamicSecretRdpImport,
+		},
+		ValidateRawResourceConfigFuncs: []schema.ValidateRawResourceConfigFunc{
+			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("rdp_admin_pwd"), cty.GetAttrPath("rdp_admin_pwd_wo")),
 		},
 		Schema: map[string]*schema.Schema{
 			"ara_enabled": {
@@ -64,6 +68,20 @@ func resourceDynamicSecretRdp() *schema.Resource {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Description: "RDP Admin password",
+			},
+			"rdp_admin_pwd_wo": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				RequiredWith: []string{"rdp_admin_pwd_wo_version"},
+				Sensitive:    true,
+				WriteOnly:    true,
+				Description:  "rdp_admin_pwd (write-only, not stored in state). Requires Terraform 1.11+. Bump rdp_admin_pwd_wo_version to change it.",
+			},
+			"rdp_admin_pwd_wo_version": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				RequiredWith: []string{"rdp_admin_pwd_wo"},
+				Description:  "Version trigger for rdp_admin_pwd_wo. Increment to update the value.",
 			},
 			"rdp_host_port": {
 				Type:        schema.TypeString,
@@ -164,6 +182,28 @@ func resourceDynamicSecretRdp() *schema.Resource {
 				Optional:    true,
 				Description: "Override the RDP Domain username",
 			},
+			"host_provider": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Host provider type [explicit/target], Default Host provider is explicit, Relevant only for Secure Remote Access",
+			},
+			"target": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				Description: "A list of linked targets to be associated, Relevant only for Secure Remote Access",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+			"block_parent_target_access": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Block access to the parent target when using a linked target [true/false]",
+			},
+			"secure_access_enforce_hosts_restriction": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Enforce connections only to allowed Secure Remote Access hosts",
+			},
 			"secure_access_host": {
 				Type:        schema.TypeSet,
 				Optional:    true,
@@ -212,7 +252,7 @@ func resourceDynamicSecretRdpCreate(d *schema.ResourceData, m interface{}) error
 	rdpUserGroups := d.Get("rdp_user_groups").(string)
 	rdpHostName := d.Get("rdp_host_name").(string)
 	rdpAdminName := d.Get("rdp_admin_name").(string)
-	rdpAdminPwd := d.Get("rdp_admin_pwd").(string)
+	rdpAdminPwd := common.EffectiveSecretValue(d, "rdp_admin_pwd", "rdp_admin_pwd_wo")
 	rdpHostPort := d.Get("rdp_host_port").(string)
 	fixedUserOnly := d.Get("fixed_user_only").(string)
 	fixedUserClaimKeyname := d.Get("fixed_user_claim_keyname").(string)
@@ -275,6 +315,9 @@ func resourceDynamicSecretRdpCreate(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.SecureAccessCertificateIssuer, secureAccessCertificateIssuer)
 	common.GetAkeylessPtr(&body.SecureAccessDelay, int64(secureAccessDelay))
 	common.GetAkeylessPtr(&body.SecureAccessRdGatewayServer, secureAccessRdGatewayServer)
+	common.GetAkeylessPtr(&body.HostProvider, d.Get("host_provider").(string))
+	common.GetAkeylessPtr(&body.Target, common.ExpandStringList(d.Get("target").([]interface{})))
+	common.GetAkeylessPtr(&body.BlockParentTargetAccess, d.Get("block_parent_target_access").(string))
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
@@ -289,6 +332,9 @@ func resourceDynamicSecretRdpCreate(d *schema.ResourceData, m interface{}) error
 		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_enforce_hosts_restriction"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessEnforceHostsRestriction, raw.True())
 		}
 	}
 	_, resp, err := client.DynamicSecretCreateRdp(ctx).Body(body).Execute()
@@ -364,7 +410,7 @@ func resourceDynamicSecretRdpRead(d *schema.ResourceData, m interface{}) error {
 		}
 	}
 	if rOut.AdminPwd != nil {
-		err = d.Set("rdp_admin_pwd", *rOut.AdminPwd)
+		err = common.SetSecretFromRead(d, "rdp_admin_pwd", "rdp_admin_pwd_wo", "rdp_admin_pwd_wo_version", *rOut.AdminPwd)
 		if err != nil {
 			return err
 		}
@@ -422,6 +468,15 @@ func resourceDynamicSecretRdpRead(d *schema.ResourceData, m interface{}) error {
 	}
 
 	common.GetSra(d, rOut.SecureRemoteAccessDetails, "DYNAMIC_SECERT")
+	if err = common.SetSraHostProvider(d, rOut.SecureRemoteAccessDetails); err != nil {
+		return err
+	}
+	if rOut.BlockParentTargetAccess != nil {
+		err = d.Set("block_parent_target_access", strconv.FormatBool(*rOut.BlockParentTargetAccess))
+		if err != nil {
+			return err
+		}
+	}
 
 	if err = setAgenticRulesReadFields(d, rOut.AgenticRules); err != nil {
 		return err
@@ -452,7 +507,7 @@ func resourceDynamicSecretRdpUpdate(d *schema.ResourceData, m interface{}) error
 	rdpUserGroups := d.Get("rdp_user_groups").(string)
 	rdpHostName := d.Get("rdp_host_name").(string)
 	rdpAdminName := d.Get("rdp_admin_name").(string)
-	rdpAdminPwd := d.Get("rdp_admin_pwd").(string)
+	rdpAdminPwd := common.EffectiveSecretValue(d, "rdp_admin_pwd", "rdp_admin_pwd_wo")
 	rdpHostPort := d.Get("rdp_host_port").(string)
 	fixedUserOnly := d.Get("fixed_user_only").(string)
 	fixedUserClaimKeyname := d.Get("fixed_user_claim_keyname").(string)
@@ -515,6 +570,9 @@ func resourceDynamicSecretRdpUpdate(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.SecureAccessCertificateIssuer, secureAccessCertificateIssuer)
 	common.GetAkeylessPtr(&body.SecureAccessDelay, int64(secureAccessDelay))
 	common.GetAkeylessPtr(&body.SecureAccessRdGatewayServer, secureAccessRdGatewayServer)
+	common.GetAkeylessPtr(&body.HostProvider, d.Get("host_provider").(string))
+	common.GetAkeylessPtr(&body.Target, common.ExpandStringList(d.Get("target").([]interface{})))
+	common.GetAkeylessPtr(&body.BlockParentTargetAccess, d.Get("block_parent_target_access").(string))
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
@@ -529,6 +587,9 @@ func resourceDynamicSecretRdpUpdate(d *schema.ResourceData, m interface{}) error
 		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_enforce_hosts_restriction"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessEnforceHostsRestriction, raw.True())
 		}
 	}
 	_, resp, err := client.DynamicSecretUpdateRdp(ctx).Body(body).Execute()

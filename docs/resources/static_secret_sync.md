@@ -25,11 +25,26 @@ Sync Static Secret with Universal Secrets Connector resource
 
 - `delete_from_usc` (Boolean) Delete the secret from the remote target USC as well
 - `delete_remote` (Boolean) Delete the secret from remote secret manager (for association create/update)
+- `environments` (String) GitHub environments to sync to, relevant only for GitHub targets (e.g. repo1/env1,repo2/env2). Syncs to all environments defined on the USC by default
 - `filter_secret_value` (String) JQ expression to filter or transform the secret value
+- `gcp_project_id` (String) GCP project to sync the secret to. Relevant only for GCP USCs; must be a project available on the USC
 - `namespace` (String) Vault namespace, releavnt only for Hashicorp Vault Target
+- `repositories` (String) GitHub repositories to sync to, relevant only for GitHub targets (e.g. repo1,repo2). Syncs to all repositories defined on the USC by default
+- `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 
 ### Read-Only
 
 - `id` (String) The ID of this resource.
+
+<a id="nestedblock--retry"></a>
+### Nested Schema for `retry`
+
+Optional:
+
+- `error_message_regex` (List of String) Regular expressions matched against the error message. If any matches, the operation is retried.
+- `interval_seconds` (Number) Wait before the first retry, in seconds. The wait doubles on each retry.
+- `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
+- `max_retries` (Number) Maximum number of retries after the first attempt.
+- `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
 
 

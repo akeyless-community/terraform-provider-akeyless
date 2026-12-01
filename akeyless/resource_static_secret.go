@@ -8,6 +8,7 @@ import (
 
 	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
 	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/common"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -20,6 +21,10 @@ func resourceStaticSecret() *schema.Resource {
 		Delete:      resourceStaticSecretDelete,
 		Importer: &schema.ResourceImporter{
 			State: resourceStaticSecretImport,
+		},
+		ValidateRawResourceConfigFuncs: []schema.ValidateRawResourceConfigFunc{
+			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("password"), cty.GetAttrPath("password_wo")),
+			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("value"), cty.GetAttrPath("value_wo")),
 		},
 		Schema: map[string]*schema.Schema{
 			"ara_enabled": {
@@ -60,6 +65,20 @@ func resourceStaticSecret() *schema.Resource {
 				Sensitive:   true,
 				Description: "The secret content.",
 			},
+			"value_wo": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				RequiredWith: []string{"value_wo_version"},
+				Sensitive:    true,
+				WriteOnly:    true,
+				Description:  "The secret content (write-only, not stored in state). Requires Terraform 1.11+. Bump value_wo_version to change it.",
+			},
+			"value_wo_version": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				RequiredWith: []string{"value_wo"},
+				Description:  "Version trigger for value_wo. Increment to update the secret value.",
+			},
 			"format": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -83,6 +102,20 @@ func resourceStaticSecret() *schema.Resource {
 				Optional:    true,
 				Sensitive:   true,
 				Description: "Password value (relevant only for type 'password')",
+			},
+			"password_wo": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				RequiredWith: []string{"password_wo_version"},
+				Sensitive:    true,
+				WriteOnly:    true,
+				Description:  "password (write-only, not stored in state). Requires Terraform 1.11+. Bump password_wo_version to change it.",
+			},
+			"password_wo_version": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				RequiredWith: []string{"password_wo"},
+				Description:  "Version trigger for password_wo. Increment to update the value.",
 			},
 			"username": {
 				Type:        schema.TypeString,
@@ -165,6 +198,7 @@ func resourceStaticSecret() *schema.Resource {
 				Type:        schema.TypeString,
 				Required:    false,
 				Optional:    true,
+				Computed:    true,
 				Description: "Destination URL to inject secrets.",
 			},
 			"secure_access_web_browsing": {
@@ -172,6 +206,23 @@ func resourceStaticSecret() *schema.Resource {
 				Required:    false,
 				Optional:    true,
 				Description: "Secure browser via Akeyless's Secure Remote Access (SRA)",
+			},
+			"host_provider": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Host provider type [explicit/target], Default Host provider is explicit, Relevant only for Secure Remote Access",
+			},
+			"target": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				Description: "A list of linked targets to be associated, Relevant only for Secure Remote Access",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+			"secure_access_enforce_hosts_restriction": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Enforce connections only to allowed Secure Remote Access hosts",
 			},
 			"secure_access_host": {
 				Type:        schema.TypeSet,
@@ -235,13 +286,13 @@ func resourceStaticSecretCreate(d *schema.ResourceData, m any) error {
 
 	path := d.Get("path").(string)
 	secretType := d.Get("type").(string)
-	value := d.Get("value").(string)
+	value := common.EffectiveSecretValue(d, "value", "value_wo")
 	format := d.Get("format").(string)
 	accessibility := d.Get("accessibility").(string)
 	changeEvent := d.Get("change_event").(string)
 	injectUrlSet := d.Get("inject_url").(*schema.Set)
 	injectUrl := common.ExpandStringList(injectUrlSet.List())
-	password := d.Get("password").(string)
+	password := common.EffectiveSecretValue(d, "password", "password_wo")
 	username := d.Get("username").(string)
 	customField := d.Get("custom_field").(map[string]any)
 	inputRule := common.ExpandStringList(d.Get("input_rule").([]interface{}))
@@ -303,6 +354,8 @@ func resourceStaticSecretCreate(d *schema.ResourceData, m any) error {
 	common.GetAkeylessPtr(&body.SecureAccessGateway, secureAccessGateway)
 	common.GetAkeylessPtr(&body.SecureAccessRdpUser, secureAccessRdpUser)
 	common.GetAkeylessPtr(&body.SecureAccessWebProxy, secureAccessWebProxy)
+	common.GetAkeylessPtr(&body.HostProvider, d.Get("host_provider").(string))
+	common.GetAkeylessPtr(&body.Target, common.ExpandStringList(d.Get("target").([]interface{})))
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
@@ -314,6 +367,9 @@ func resourceStaticSecretCreate(d *schema.ResourceData, m any) error {
 		}
 		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_enforce_hosts_restriction"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessEnforceHostsRestriction, raw.True())
 		}
 	}
 	_, resp, err := client.CreateSecret(ctx).Body(body).Execute()
@@ -448,7 +504,7 @@ func resourceStaticSecretRead(d *schema.ResourceData, m any) error {
 	}
 
 	if *secretType == "generic" {
-		err = d.Set("value", stringValue)
+		err = common.SetSecretFromRead(d, "value", "value_wo", "value_wo_version", stringValue)
 		if err != nil {
 			return err
 		}
@@ -458,7 +514,8 @@ func resourceStaticSecretRead(d *schema.ResourceData, m any) error {
 		if err != nil {
 			return fmt.Errorf("can't convert secret password value")
 		}
-		err = d.Set("password", jsonValue["password"])
+		passwordVal, _ := jsonValue["password"].(string)
+		err = common.SetSecretFromRead(d, "password", "password_wo", "password_wo_version", passwordVal)
 		if err != nil {
 			return err
 		}
@@ -479,6 +536,9 @@ func resourceStaticSecretRead(d *schema.ResourceData, m any) error {
 	}
 
 	common.GetSraFromItem(d, itemOut)
+	if err = common.SetSraHostProvider(d, itemOut.ItemGeneralInfo.SecureRemoteAccessDetails); err != nil {
+		return err
+	}
 
 	return nil
 }
@@ -496,8 +556,11 @@ func resourceStaticSecretUpdate(d *schema.ResourceData, m any) error {
 		return nil
 	}
 
-	if d.HasChanges("value", "multiline_value", "protection_key", "format", "inject_url", "password", "username", "custom_field") {
-		value := d.Get("value").(string)
+	if d.HasChanges("value", "value_wo_version", "multiline_value", "protection_key", "format", "inject_url", "password", "username", "custom_field", "password_wo_version") {
+		value := common.EffectiveSecretValue(d, "value", "value_wo")
+		if value == "" && d.HasChange("value_wo_version") {
+			return fmt.Errorf("value or value_wo must be set")
+		}
 		format := d.Get("format").(string)
 		protectionKey := d.Get("protection_key").(string)
 		multilineValue := d.Get("multiline_value").(bool)
@@ -505,7 +568,7 @@ func resourceStaticSecretUpdate(d *schema.ResourceData, m any) error {
 		injectUrlSet := d.Get("inject_url").(*schema.Set)
 		injectUrl := common.ExpandStringList(injectUrlSet.List())
 		username := d.Get("username").(string)
-		password := d.Get("password").(string)
+		password := common.EffectiveSecretValue(d, "password", "password_wo")
 		customField := d.Get("custom_field").(map[string]any)
 
 		body := akeyless_api.UpdateSecretVal{
@@ -550,6 +613,20 @@ func resourceStaticSecretUpdate(d *schema.ResourceData, m any) error {
 	secureAccessGateway := d.Get("secure_access_gateway").(string)
 	secureAccessRdpUser := d.Get("secure_access_rdp_user").(string)
 	secureAccessWebProxy := d.Get("secure_access_web_proxy").(bool)
+	previousSecureAccessEnable, _ := d.GetChange("secure_access_enable")
+	hadSraEnabled, _ := previousSecureAccessEnable.(string)
+	hasOtherSraUpdate := d.HasChange("secure_access_ssh_creds") ||
+		d.HasChange("secure_access_url") ||
+		d.HasChange("secure_access_web_browsing") ||
+		d.HasChange("secure_access_host") ||
+		d.HasChange("secure_access_ssh_user") ||
+		d.HasChange("secure_access_certificate_issuer") ||
+		d.HasChange("secure_access_gateway") ||
+		d.HasChange("secure_access_rdp_user") ||
+		d.HasChange("secure_access_web_proxy") ||
+		d.HasChange("host_provider") ||
+		d.HasChange("target") ||
+		d.HasChange("secure_access_enforce_hosts_restriction")
 
 	bodyItem := akeyless_api.UpdateItem{
 		Name:    path,
@@ -569,20 +646,26 @@ func resourceStaticSecretUpdate(d *schema.ResourceData, m any) error {
 
 	common.GetAkeylessPtr(&bodyItem.Description, description)
 	common.GetAkeylessPtr(&bodyItem.ChangeEvent, changeEvent)
-	common.GetAkeylessPtr(&bodyItem.SecureAccessHost, secureAccessHostList)
-	common.GetAkeylessPtr(&bodyItem.SecureAccessEnable, secureAccessEnable)
-	common.GetAkeylessPtr(&bodyItem.SecureAccessSshCreds, secureAccessSshCreds)
-	common.GetAkeylessPtr(&bodyItem.SecureAccessUrl, secureAccessUrl)
-	common.GetAkeylessPtr(&bodyItem.SecureAccessWebBrowsing, secureAccessWebBrowsing)
-	common.GetAkeylessPtr(&bodyItem.SecureAccessHost, secureAccessHost)
-	common.GetAkeylessPtr(&bodyItem.SecureAccessSshCredsUser, secureAccessSshUser)
+	hasSraUpdate := hasOtherSraUpdate ||
+		(d.HasChange("secure_access_enable") && (hadSraEnabled == "true" || secureAccessEnable != "false"))
+	if hasSraUpdate {
+		common.GetAkeylessPtr(&bodyItem.SecureAccessHost, secureAccessHostList)
+		common.GetAkeylessPtr(&bodyItem.SecureAccessEnable, secureAccessEnable)
+		common.GetAkeylessPtr(&bodyItem.SecureAccessSshCreds, secureAccessSshCreds)
+		common.GetAkeylessPtr(&bodyItem.SecureAccessUrl, secureAccessUrl)
+		common.GetAkeylessPtr(&bodyItem.SecureAccessWebBrowsing, secureAccessWebBrowsing)
+		common.GetAkeylessPtr(&bodyItem.SecureAccessHost, secureAccessHost)
+		common.GetAkeylessPtr(&bodyItem.SecureAccessSshCredsUser, secureAccessSshUser)
+		common.GetAkeylessPtr(&bodyItem.SecureAccessCertificateIssuer, secureAccessCertificateIssuer)
+		common.GetAkeylessPtr(&bodyItem.SecureAccessGateway, secureAccessGateway)
+		common.GetAkeylessPtr(&bodyItem.SecureAccessRdpUser, secureAccessRdpUser)
+		common.GetAkeylessPtr(&bodyItem.SecureAccessWebProxy, secureAccessWebProxy)
+		common.GetAkeylessPtr(&bodyItem.HostProvider, d.Get("host_provider").(string))
+		common.GetAkeylessPtr(&bodyItem.Target, common.ExpandStringList(d.Get("target").([]interface{})))
+	}
 	common.GetAkeylessPtr(&bodyItem.DeleteProtection, deleteProtection)
 	common.GetAkeylessPtr(&bodyItem.ItemCustomFields, itemCustomFields)
 	common.GetAkeylessPtr(&bodyItem.MaxVersions, maxVersions)
-	common.GetAkeylessPtr(&bodyItem.SecureAccessCertificateIssuer, secureAccessCertificateIssuer)
-	common.GetAkeylessPtr(&bodyItem.SecureAccessGateway, secureAccessGateway)
-	common.GetAkeylessPtr(&bodyItem.SecureAccessRdpUser, secureAccessRdpUser)
-	common.GetAkeylessPtr(&bodyItem.SecureAccessWebProxy, secureAccessWebProxy)
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
@@ -594,6 +677,9 @@ func resourceStaticSecretUpdate(d *schema.ResourceData, m any) error {
 		}
 		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&bodyItem.EnableAiQuorum, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_enforce_hosts_restriction"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&bodyItem.SecureAccessEnforceHostsRestriction, raw.True())
 		}
 	}
 	_, resp, err := client.UpdateItem(ctx).Body(bodyItem).Execute()

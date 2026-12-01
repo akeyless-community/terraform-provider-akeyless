@@ -34,6 +34,8 @@ Splunk rotated secret resource
 - `expiration_date` (String) Token expiration date in YYYY-MM-DD format (relevant only for rotator-type=token when manual rotation is selected)
 - `hec_token` (String, Sensitive) Current Splunk HEC token value to store (relevant only for rotator-type=hec-token)
 - `hec_token_name` (String) Splunk HEC input name to manage (required for rotator-type=hec-token)
+- `hec_token_wo` (String, Sensitive) Current Splunk HEC token value to store (write-only, not stored in state). Requires Terraform 1.11+. Bump hec_token_wo_version to change it.
+- `hec_token_wo_version` (Number) Version trigger for hec_token_wo. Increment to update the value.
 - `input_rule` (List of String) Password input rule definitions
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `keep_prev_version` (String) Whether to keep previous version [true/false]. If not set, use default according to account settings
@@ -41,6 +43,7 @@ Splunk rotated secret resource
 - `max_versions` (String) Set the maximum number of versions, limited by the account settings defaults.
 - `output_rule` (List of String) Password output rule definitions
 - `password_length` (String) The length of the password to be generated
+- `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `rotated_password` (String, Sensitive) Rotated-username password (relevant only for rotator-type=password)
 - `rotated_username` (String) Username to be rotated (relevant only for rotator-type=password)
 - `rotation_event_in` (List of String) How many days before the rotation of the item would you like to be notified
@@ -48,11 +51,24 @@ Splunk rotated secret resource
 - `rotation_interval` (String) The number of days to wait between every automatic key rotation (1-365)
 - `skip_dry_run` (Boolean) Skip dry run
 - `splunk_token` (String, Sensitive) Current Splunk authentication token to store (relevant only for rotator-type=token)
+- `splunk_token_wo` (String, Sensitive) Current Splunk authentication token to store (write-only, not stored in state). Requires Terraform 1.11+. Bump splunk_token_wo_version to change it.
+- `splunk_token_wo_version` (Number) Version trigger for splunk_token_wo. Increment to update the value.
 - `tags` (Set of String) List of the tags attached to this secret. To specify multiple tags use argument multiple times: -t Tag1 -t Tag2
 - `token_owner` (String) Splunk token owner username (relevant only for rotator-type=token)
 
 ### Read-Only
 
 - `id` (String) The ID of this resource.
+
+<a id="nestedblock--retry"></a>
+### Nested Schema for `retry`
+
+Optional:
+
+- `error_message_regex` (List of String) Regular expressions matched against the error message. If any matches, the operation is retried.
+- `interval_seconds` (Number) Wait before the first retry, in seconds. The wait doubles on each retry.
+- `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
+- `max_retries` (Number) Maximum number of retries after the first attempt.
+- `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
 
 

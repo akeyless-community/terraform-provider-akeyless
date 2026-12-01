@@ -27,14 +27,19 @@ Amazon Elastic Kubernetes Service (Amazon EKS) dynamic secret
 - `eks_access_key_id` (String) EKS Access Key ID
 - `eks_assume_role` (String) Role ARN. Role to assume when connecting to the EKS cluster
 - `eks_cluster_ca_cert` (String, Sensitive) EKS Cluster certificate. Base 64 encoded certificate.
+- `eks_cluster_ca_cert_wo` (String, Sensitive) EKS Cluster certificate. Base 64 encoded certificate. (write-only, not stored in state). Requires Terraform 1.11+. Bump eks_cluster_ca_cert_wo_version to change it.
+- `eks_cluster_ca_cert_wo_version` (Number) Version trigger for eks_cluster_ca_cert_wo. Increment to update the password.
 - `eks_cluster_endpoint` (String) EKS Cluster endpoint. https:// , <DNS / IP> of the cluster.
 - `eks_cluster_name` (String) EKS cluster name. Must match the EKS cluster name you want to connect to.
 - `eks_region` (String) EKS Region
 - `eks_secret_access_key` (String, Sensitive) EKS Secret Access Key
+- `eks_secret_access_key_wo` (String, Sensitive) EKS Secret Access Key (write-only, not stored in state). Requires Terraform 1.11+. Bump eks_secret_access_key_wo_version to change it.
+- `eks_secret_access_key_wo_version` (Number) Version trigger for eks_secret_access_key_wo. Increment to update the password.
 - `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
 - `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `encryption_key_name` (String) Encrypt dynamic secret details with following key
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
+- `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `secure_access_allow_port_forwading` (Boolean) Enable Port forwarding while using CLI access.
 - `secure_access_bastion_issuer` (String, Deprecated) Path to the SSH Certificate Issuer for your Akeyless Bastion
 - `secure_access_certificate_issuer` (String) Path to the SSH Certificate Issuer for your Akeyless Secure Access
@@ -50,5 +55,16 @@ Amazon Elastic Kubernetes Service (Amazon EKS) dynamic secret
 ### Read-Only
 
 - `id` (String) The ID of this resource.
+
+<a id="nestedblock--retry"></a>
+### Nested Schema for `retry`
+
+Optional:
+
+- `error_message_regex` (List of String) Regular expressions matched against the error message. If any matches, the operation is retried.
+- `interval_seconds` (Number) Wait before the first retry, in seconds. The wait doubles on each retry.
+- `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
+- `max_retries` (Number) Maximum number of retries after the first attempt.
+- `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
 
 

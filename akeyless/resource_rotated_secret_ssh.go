@@ -6,6 +6,7 @@ import (
 
 	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
 	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/common"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -18,6 +19,10 @@ func resourceRotatedSecretSsh() *schema.Resource {
 		Delete:      resourceRotatedSecretSshDelete,
 		Importer: &schema.ResourceImporter{
 			State: resourceRotatedSecretSshImport,
+		},
+		ValidateRawResourceConfigFuncs: []schema.ValidateRawResourceConfigFunc{
+			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("key_data_base64"), cty.GetAttrPath("key_data_base64_wo")),
+			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("rotated_password"), cty.GetAttrPath("rotated_password_wo")),
 		},
 		Schema: map[string]*schema.Schema{
 			"ara_enabled": {
@@ -70,6 +75,20 @@ func resourceRotatedSecretSsh() *schema.Resource {
 				Optional:    true,
 				Computed:    true,
 				Description: "rotated-username password (relevant only for rotator-type=password)",
+			},
+			"rotated_password_wo": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				RequiredWith: []string{"rotated_password_wo_version"},
+				Sensitive:    true,
+				WriteOnly:    true,
+				Description:  "rotated_password (write-only, not stored in state). Requires Terraform 1.11+. Bump rotated_password_wo_version to change it.",
+			},
+			"rotated_password_wo_version": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				RequiredWith: []string{"rotated_password_wo"},
+				Description:  "Version trigger for rotated_password_wo. Increment to update the value.",
 			},
 			"rotator_custom_cmd": {
 				Type:        schema.TypeString,
@@ -137,6 +156,20 @@ func resourceRotatedSecretSsh() *schema.Resource {
 				Optional:    true,
 				Description: "Private key file contents encoded using base64",
 			},
+			"key_data_base64_wo": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				RequiredWith: []string{"key_data_base64_wo_version"},
+				Sensitive:    true,
+				WriteOnly:    true,
+				Description:  "key_data_base64 (write-only, not stored in state). Requires Terraform 1.11+. Bump key_data_base64_wo_version to change it.",
+			},
+			"key_data_base64_wo_version": {
+				Type:         schema.TypeInt,
+				Optional:     true,
+				RequiredWith: []string{"key_data_base64_wo"},
+				Description:  "Version trigger for key_data_base64_wo. Increment to update the value.",
+			},
 			"max_versions": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -178,6 +211,54 @@ func resourceRotatedSecretSsh() *schema.Resource {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Description: "Enable/Disable secure remote access [true/false]",
+			},
+			"host_provider": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Host provider type [explicit/target], Default Host provider is explicit, Relevant only for Secure Remote Access",
+			},
+			"target": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				Description: "A list of linked targets to be associated, Relevant only for Secure Remote Access",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+			"key_algorithm": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Default:     "ED25519",
+				Description: "The key algorithm to generate with when no private key is supplied. options: [ED25519/RSA2048/RSA3072/RSA4096/ECDSA256/ECDSA384/ECDSA521]",
+			},
+			"secure_access_enforce_hosts_restriction": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Enforce connections only to allowed Secure Remote Access hosts",
+			},
+			"secure_access_ssh_creds": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Secret values contains SSH Credentials, either Private Key or Password [password/private-key]",
+			},
+			"secure_access_url": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Destination URL to inject secrets",
+			},
+			"secure_access_web": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Enable Web Secure Remote Access",
+			},
+			"secure_access_web_browsing": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Secure browser via Akeyless's Secure Remote Access (SRA)",
+			},
+			"secure_access_web_proxy": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Web-Proxy via Akeyless's Secure Remote Access (SRA)",
 			},
 			"secure_access_host": {
 				Type:        schema.TypeList,
@@ -235,7 +316,7 @@ func resourceRotatedSecretSshCreate(d *schema.ResourceData, m interface{}) error
 	rotatorType := d.Get("rotator_type").(string)
 	authenticationCredentials := d.Get("authentication_credentials").(string)
 	rotatedUsername := d.Get("rotated_username").(string)
-	rotatedPassword := d.Get("rotated_password").(string)
+	rotatedPassword := common.EffectiveSecretValue(d, "rotated_password", "rotated_password_wo")
 	rotatorCustomCmd := d.Get("rotator_custom_cmd").(string)
 	deleteProtection := d.Get("delete_protection").(string)
 	itemCustomFieldsMap := d.Get("item_custom_fields").(map[string]interface{})
@@ -243,7 +324,7 @@ func resourceRotatedSecretSshCreate(d *schema.ResourceData, m interface{}) error
 	for k, v := range itemCustomFieldsMap {
 		itemCustomFields[k] = v.(string)
 	}
-	keyDataBase64 := d.Get("key_data_base64").(string)
+	keyDataBase64 := common.EffectiveSecretValue(d, "key_data_base64", "key_data_base64_wo")
 	maxVersions := d.Get("max_versions").(string)
 	publicKeyRemotePath := d.Get("public_key_remote_path").(string)
 	rotateAfterDisconnect := d.Get("rotate_after_disconnect").(string)
@@ -307,6 +388,11 @@ func resourceRotatedSecretSshCreate(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.SecureAccessRdpUser, secureAccessRdpUser)
 	common.GetAkeylessPtr(&body.SecureAccessSshUser, secureAccessSshUser)
 	common.GetAkeylessPtr(&body.SecureAccessTargetType, secureAccessTargetType)
+	common.GetAkeylessPtr(&body.HostProvider, d.Get("host_provider").(string))
+	common.GetAkeylessPtr(&body.Target, common.ExpandStringList(d.Get("target").([]interface{})))
+	common.GetAkeylessPtr(&body.KeyAlgorithm, d.Get("key_algorithm").(string))
+	common.GetAkeylessPtr(&body.SecureAccessSshCreds, d.Get("secure_access_ssh_creds").(string))
+	common.GetAkeylessPtr(&body.SecureAccessUrl, d.Get("secure_access_url").(string))
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
@@ -321,6 +407,18 @@ func resourceRotatedSecretSshCreate(d *schema.ResourceData, m interface{}) error
 		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_enforce_hosts_restriction"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessEnforceHostsRestriction, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_web"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessWeb, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_web_browsing"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessWebBrowsing, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_web_proxy"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessWebProxy, raw.True())
 		}
 	}
 	_, resp, err := client.RotatedSecretCreateSsh(ctx).Body(body).Execute()
@@ -431,6 +529,12 @@ func resourceRotatedSecretSshRead(d *schema.ResourceData, m interface{}) error {
 				return err
 			}
 		}
+		if rsd.KeyAlgorithm != nil {
+			err = d.Set("key_algorithm", *rsd.KeyAlgorithm)
+			if err != nil {
+				return err
+			}
+		}
 	}
 
 	if itemOut.ItemCustomFieldsDetails != nil {
@@ -466,7 +570,7 @@ func resourceRotatedSecretSshRead(d *schema.ResourceData, m interface{}) error {
 					}
 				}
 				if password, ok := value["password"]; ok {
-					err := d.Set("rotated_password", password.(string))
+					err := common.SetSecretFromRead(d, "rotated_password", "rotated_password_wo", "rotated_password_wo_version", password.(string))
 					if err != nil {
 						return err
 					}
@@ -489,6 +593,27 @@ func resourceRotatedSecretSshRead(d *schema.ResourceData, m interface{}) error {
 	}
 	if err = setRotatedSecretPasswordPolicyReadFields(d, itemOut.ItemGeneralInfo); err != nil {
 		return err
+	}
+	if err = common.SetSraHostProvider(d, itemOut.ItemGeneralInfo.SecureRemoteAccessDetails); err != nil {
+		return err
+	}
+	if sra := itemOut.ItemGeneralInfo.SecureRemoteAccessDetails; sra != nil {
+		err = d.Set("secure_access_url", sra.GetUrl())
+		if err != nil {
+			return err
+		}
+		err = d.Set("secure_access_web", sra.GetIsWeb())
+		if err != nil {
+			return err
+		}
+		err = d.Set("secure_access_web_browsing", sra.GetIsolated())
+		if err != nil {
+			return err
+		}
+		err = d.Set("secure_access_web_proxy", sra.GetWebProxy())
+		if err != nil {
+			return err
+		}
 	}
 
 	d.SetId(path)
@@ -514,7 +639,10 @@ func resourceRotatedSecretSshUpdate(d *schema.ResourceData, m interface{}) error
 	rotationHour := d.Get("rotation_hour").(int)
 	authenticationCredentials := d.Get("authentication_credentials").(string)
 	rotatedUsername := d.Get("rotated_username").(string)
-	rotatedPassword := d.Get("rotated_password").(string)
+	rotatedPassword, err := common.SecretValueForRotatedUpdate(ctx, client, token, name, d, "rotated_password", "rotated_password_wo", "password")
+	if err != nil {
+		return err
+	}
 	rotatorCustomCmd := d.Get("rotator_custom_cmd").(string)
 	tagsSet := d.Get("tags").(*schema.Set)
 	tags := common.ExpandStringList(tagsSet.List())
@@ -524,7 +652,10 @@ func resourceRotatedSecretSshUpdate(d *schema.ResourceData, m interface{}) error
 	for k, v := range itemCustomFieldsMap {
 		itemCustomFields[k] = v.(string)
 	}
-	keyDataBase64 := d.Get("key_data_base64").(string)
+	keyDataBase64, err := common.PrivateKeyForRotatedUpdate(ctx, client, token, name, d, "key_data_base64", "key_data_base64_wo")
+	if err != nil {
+		return err
+	}
 	maxVersions := d.Get("max_versions").(string)
 	publicKeyRemotePath := d.Get("public_key_remote_path").(string)
 	rotateAfterDisconnect := d.Get("rotate_after_disconnect").(string)
@@ -572,7 +703,7 @@ func resourceRotatedSecretSshUpdate(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.AuthenticationCredentials, authenticationCredentials)
 	common.GetAkeylessPtr(&body.RotatorCustomCmd, rotatorCustomCmd)
 	common.GetAkeylessPtr(&body.RotatedUsername, rotatedUsername)
-	common.GetAkeylessPtr(&body.RotatedPassword, rotatedPassword)
+	common.SetOptionalString(&body.RotatedPassword, rotatedPassword)
 	common.GetAkeylessPtr(&body.Description, description)
 	common.GetAkeylessPtr(&body.PasswordLength, passwordLength)
 	common.GetAkeylessPtr(&body.InputRule, inputRule)
@@ -581,7 +712,7 @@ func resourceRotatedSecretSshUpdate(d *schema.ResourceData, m interface{}) error
 	if len(itemCustomFields) > 0 {
 		body.ItemCustomFields = &itemCustomFields
 	}
-	common.GetAkeylessPtr(&body.KeyDataBase64, keyDataBase64)
+	common.SetOptionalString(&body.KeyDataBase64, keyDataBase64)
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 	common.GetAkeylessPtr(&body.PublicKeyRemotePath, publicKeyRemotePath)
 	common.GetAkeylessPtr(&body.RotateAfterDisconnect, rotateAfterDisconnect)
@@ -600,6 +731,11 @@ func resourceRotatedSecretSshUpdate(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.SecureAccessSshUser, secureAccessSshUser)
 	common.GetAkeylessPtr(&body.SecureAccessTargetType, secureAccessTargetType)
 	common.GetAkeylessPtr(&body.KeepPrevVersion, keepPrevVersion)
+	common.GetAkeylessPtr(&body.HostProvider, d.Get("host_provider").(string))
+	common.GetAkeylessPtr(&body.Target, common.ExpandStringList(d.Get("target").([]interface{})))
+	common.GetAkeylessPtr(&body.KeyAlgorithm, d.Get("key_algorithm").(string))
+	common.GetAkeylessPtr(&body.SecureAccessSshCreds, d.Get("secure_access_ssh_creds").(string))
+	common.GetAkeylessPtr(&body.SecureAccessUrl, d.Get("secure_access_url").(string))
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
@@ -614,6 +750,18 @@ func resourceRotatedSecretSshUpdate(d *schema.ResourceData, m interface{}) error
 		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_enforce_hosts_restriction"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessEnforceHostsRestriction, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_web"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessWeb, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_web_browsing"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessWebBrowsing, raw.True())
+		}
+		if raw := rawConfig.GetAttr("secure_access_web_proxy"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.SecureAccessWebProxy, raw.True())
 		}
 	}
 	_, resp, err := client.RotatedSecretUpdateSsh(ctx).Body(body).Execute()

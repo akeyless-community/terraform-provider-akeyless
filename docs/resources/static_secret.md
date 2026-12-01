@@ -54,6 +54,7 @@ resource "akeyless_static_secret" "secret" {
 - `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
 - `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `format` (String) Secret format [text/json/key-value] (relevant only for type 'generic')
+- `host_provider` (String) Host provider type [explicit/target], Default Host provider is explicit, Relevant only for Secure Remote Access
 - `ignore_cache` (String) Retrieve the Secret value without checking the Gateway's cache [true/false]
 - `inject_url` (Set of String) List of URLs associated with the item (relevant only for type 'password')
 - `input_rule` (List of String) Password input rule definitions
@@ -64,9 +65,13 @@ resource "akeyless_static_secret" "secret" {
 ')
 - `output_rule` (List of String) Password output rule definitions
 - `password` (String, Sensitive) Password value (relevant only for type 'password')
+- `password_wo` (String, Sensitive) password (write-only, not stored in state). Requires Terraform 1.11+. Bump password_wo_version to change it.
+- `password_wo_version` (Number) Version trigger for password_wo. Increment to update the value.
 - `protection_key` (String) The name of a key that is used to encrypt the secret value (if empty, the account default protectionKey key will be used)
+- `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `secure_access_certificate_issuer` (String) Path to the SSH Certificate Issuer for your Akeyless Secure Access
 - `secure_access_enable` (String) Enable/Disable secure remote access, [true/false]
+- `secure_access_enforce_hosts_restriction` (Boolean) Enforce connections only to allowed Secure Remote Access hosts
 - `secure_access_gateway` (String) Secure Remote Access Gateway
 - `secure_access_host` (Set of String) Target servers for connections., For multiple values repeat this flag.
 - `secure_access_rdp_user` (String) Remote Desktop Username
@@ -77,14 +82,28 @@ resource "akeyless_static_secret" "secret" {
 - `secure_access_web_browsing` (Boolean) Secure browser via Akeyless's Secure Remote Access (SRA)
 - `secure_access_web_proxy` (Boolean) Web-Proxy via Akeyless's Secure Remote Access (SRA)
 - `tags` (Set of String) List of the tags attached to this secret. To specify multiple tags use argument multiple times: -t Tag1 -t Tag2
+- `target` (List of String) A list of linked targets to be associated, Relevant only for Secure Remote Access
 - `type` (String) Secret type [generic/password]
 - `username` (String) Username value (relevant only for type 'password')
 - `value` (String, Sensitive) The secret content.
+- `value_wo` (String, Sensitive) The secret content (write-only, not stored in state). Requires Terraform 1.11+. Bump value_wo_version to change it.
+- `value_wo_version` (Number) Version trigger for value_wo. Increment to update the secret value.
 
 ### Read-Only
 
 - `id` (String) The ID of this resource.
 - `version` (Number) The version of the secret.
+
+<a id="nestedblock--retry"></a>
+### Nested Schema for `retry`
+
+Optional:
+
+- `error_message_regex` (List of String) Regular expressions matched against the error message. If any matches, the operation is retried.
+- `interval_seconds` (Number) Wait before the first retry, in seconds. The wait doubles on each retry.
+- `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
+- `max_retries` (Number) Maximum number of retries after the first attempt.
+- `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
 
 ## Import
 

@@ -37,12 +37,15 @@ Ping dynamic secret resource
 - `ping_jwks` (String) Base64-encoded JSON Web Key Set (JWKS). If no explicit value is given, the producer will create JWKs and matched signed JWT (Sign Algo: RS256) and return it as value (relevant for PRIVATE_KEY_JWT authentication method)
 - `ping_jwks_url` (String) The URL of the JSON Web Key Set (JWKS). If no explicit value is given, the producer will create JWKs and matched signed JWT and return it as value (relevant for PRIVATE_KEY_JWT authentication method)
 - `ping_password` (String, Sensitive) Ping Federate privileged user password
+- `ping_password_wo` (String, Sensitive) ping_password (write-only, not stored in state). Requires Terraform 1.11+. Bump ping_password_wo_version to change it.
+- `ping_password_wo_version` (Number) Version trigger for ping_password_wo. Increment to update the value.
 - `ping_privileged_user` (String) Ping Federate privileged user
 - `ping_redirect_uris` (Set of String) List of URIs to which the OAuth authorization server may redirect the resource owner's user agent after authorization is obtained. At least one redirection URI is required for the AUTHORIZATION_CODE and IMPLICIT grant types.
 - `ping_restricted_scopes` (Set of String) Limit the OAuth client to specific scopes list
 - `ping_signing_algo` (String) The signing algorithm that the client must use to sign its request objects [RS256,RS384,RS512,ES256,ES384,ES512,PS256,PS384,PS512] If no explicit value is given, the client can use any of the supported signing algorithms (relevant for PRIVATE_KEY_JWT authentication method)
 - `ping_url` (String) Ping URL
 - `producer_encryption_key_name` (String) Dynamic producer encryption key
+- `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `skip_dry_run` (Boolean) Skip dry run
 - `tags` (Set of String) Add tags attached to this object
 - `target_name` (String) Target name
@@ -51,5 +54,16 @@ Ping dynamic secret resource
 ### Read-Only
 
 - `id` (String) The ID of this resource.
+
+<a id="nestedblock--retry"></a>
+### Nested Schema for `retry`
+
+Optional:
+
+- `error_message_regex` (List of String) Regular expressions matched against the error message. If any matches, the operation is retried.
+- `interval_seconds` (Number) Wait before the first retry, in seconds. The wait doubles on each retry.
+- `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
+- `max_retries` (Number) Maximum number of retries after the first attempt.
+- `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
 
 

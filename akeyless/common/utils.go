@@ -264,7 +264,7 @@ func GetTargetType(itemTargetsAssoc []akeyless_api.ItemTargetAssociation) string
 	return itemTargetsAssoc[0].GetTargetType()
 }
 
-func GetRotatorUscSync(associatedItems []akeyless_api.ItemUSCSyncAssociation, uscName, remoteSecretName string) (namespace, filterSecretValue string, exists bool) {
+func GetRotatorUscSync(associatedItems []akeyless_api.ItemUSCSyncAssociation, uscName, remoteSecretName string) (*akeyless_api.UscSyncInfo, bool) {
 	normalizedUscName := strings.TrimPrefix(uscName, "/")
 	for _, assoc := range associatedItems {
 		if assoc.ItemName == nil || strings.TrimPrefix(*assoc.ItemName, "/") != normalizedUscName {
@@ -272,17 +272,37 @@ func GetRotatorUscSync(associatedItems []akeyless_api.ItemUSCSyncAssociation, us
 		}
 
 		if assoc.Attributes == nil {
-			return "", "", false
+			return nil, false
 		}
-		attr := *assoc.Attributes
+		attr := assoc.Attributes
 
 		if attr.SecretName == nil || *attr.SecretName != remoteSecretName {
-			return "", "", false
+			return nil, false
 		}
 
-		return attr.GetNamespace(), attr.GetJqSecretFilter(), true
+		return attr, true
 	}
-	return "", "", false
+	return nil, false
+}
+
+func SetUscSyncInfo(d *schema.ResourceData, info *akeyless_api.UscSyncInfo) error {
+	err := d.Set("namespace", info.GetNamespace())
+	if err != nil {
+		return err
+	}
+	err = d.Set("filter_secret_value", info.GetJqSecretFilter())
+	if err != nil {
+		return err
+	}
+	err = d.Set("environments", info.GetSelectedEnvironments())
+	if err != nil {
+		return err
+	}
+	err = d.Set("repositories", info.GetSelectedRepositories())
+	if err != nil {
+		return err
+	}
+	return d.Set("gcp_project_id", info.GetProject())
 }
 
 func GetTagsForUpdate(d *schema.ResourceData, name, token string, newTags []string,
@@ -350,6 +370,25 @@ func GetSraFromItem(d *schema.ResourceData, item *akeyless_api.Item) error {
 	sra := item.GetItemGeneralInfo().SecureRemoteAccessDetails
 
 	return GetSra(d, sra, itemType)
+}
+
+func SetSraHostProvider(d *schema.ResourceData, sra *akeyless_api.SecureRemoteAccess) error {
+	if sra == nil {
+		return d.Set("target", nil)
+	}
+	if err := d.Set("target", sra.GetTargets()); err != nil {
+		return err
+	}
+	if hostProvider, ok := sra.GetHostProviderTypeOk(); ok {
+		err := d.Set("host_provider", *hostProvider)
+		if err != nil {
+			return err
+		}
+	}
+	if enforceHostsRestriction, ok := sra.GetEnforceHostsRestrictionOk(); ok {
+		return d.Set("secure_access_enforce_hosts_restriction", *enforceHostsRestriction)
+	}
+	return nil
 }
 
 func GetSra(d *schema.ResourceData, sra *akeyless_api.SecureRemoteAccess, itemType string) error {
@@ -723,11 +762,71 @@ func IsCICDEnv() bool {
 }
 
 func HandleError(msg string, resp *http.Response, err error) error {
-	return handleError(nil, msg, resp, err, false)
+	return withResponseInfo(resp, handleError(nil, msg, resp, err, false))
 }
 
 func HandleReadError(d *schema.ResourceData, msg string, resp *http.Response, err error) error {
-	return handleError(d, msg, resp, err, true)
+	return withResponseInfo(resp, handleError(d, msg, resp, err, true))
+}
+
+// APIError keeps the HTTP status code and Retry-After of a failed API call.
+// Its message is the same as the wrapped error.
+type APIError struct {
+	StatusCode int
+	RetryAfter time.Duration
+	err        error
+}
+
+func (e *APIError) Error() string { return e.err.Error() }
+
+func (e *APIError) Unwrap() error { return e.err }
+
+// APIErrorFromMetadata builds an APIError. Its message stays err.Error().
+func APIErrorFromMetadata(statusCode int, retryAfter time.Duration, err error) error {
+	if err == nil {
+		return nil
+	}
+	return &APIError{StatusCode: statusCode, RetryAfter: retryAfter, err: err}
+}
+
+// DiagnosticsFromErr keeps HTTP metadata in the diagnostic detail.
+func DiagnosticsFromErr(err error) diag.Diagnostics {
+	if err == nil {
+		return nil
+	}
+	d := diag.Diagnostic{Severity: diag.Error, Summary: err.Error()}
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		d.Detail = fmt.Sprintf("http_status=%d", apiErr.StatusCode)
+		if apiErr.RetryAfter > 0 {
+			d.Detail += " retry_after=" + apiErr.RetryAfter.String()
+		}
+	}
+	return diag.Diagnostics{d}
+}
+
+func withResponseInfo(resp *http.Response, err error) error {
+	if err == nil || resp == nil {
+		return err
+	}
+	return APIErrorFromMetadata(resp.StatusCode, parseRetryAfter(resp.Header.Get("Retry-After")), err)
+}
+
+// parseRetryAfter reads a Retry-After header in seconds or as an HTTP date.
+func parseRetryAfter(v string) time.Duration {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0
+	}
+	if sec, err := strconv.ParseFloat(v, 64); err == nil && sec > 0 {
+		return time.Duration(sec * float64(time.Second))
+	}
+	if when, err := http.ParseTime(v); err == nil {
+		if d := time.Until(when); d > 0 {
+			return d
+		}
+	}
+	return 0
 }
 
 func handleError(d *schema.ResourceData, msg string, resp *http.Response, err error, cleanup bool) error {

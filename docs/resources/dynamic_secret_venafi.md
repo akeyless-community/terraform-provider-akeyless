@@ -32,6 +32,7 @@ Venafi dynamic secret resource
 - `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `producer_encryption_key_name` (String) Dynamic producer encryption key
+- `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `root_first_in_chain` (Boolean) Root first in chain
 - `sign_using_akeyless_pki` (Boolean) Use Akeyless PKI issuer or Venafi issuer
 - `signer_key_name` (String) Signer key name
@@ -41,15 +42,32 @@ Venafi dynamic secret resource
 - `target_name` (String) Target name
 - `user_ttl` (String) User TTL in time.Duration format (2160h / 129600m / etc...). When using sign-using-akeyless-pki certificates created will have this validity period, otherwise the user-ttl is taken from the Validity Period field of the Zone's' Issuing Template. When using cert-manager it is advised to have a TTL of above 60 days (1440h). For more information - https://cert-manager.io/docs/usage/certificate/
 - `venafi_access_token` (String, Sensitive) Venafi Access Token to use to access the TPP environment (Relevant when using TPP)
+- `venafi_access_token_wo` (String, Sensitive) venafi_access_token (write-only, not stored in state). Requires Terraform 1.11+. Bump venafi_access_token_wo_version to change it.
+- `venafi_access_token_wo_version` (Number) Version trigger for venafi_access_token_wo. Increment to update the value.
 - `venafi_api_key` (String, Sensitive) Venafi API key
+- `venafi_api_key_wo` (String, Sensitive) venafi_api_key (write-only, not stored in state). Requires Terraform 1.11+. Bump venafi_api_key_wo_version to change it.
+- `venafi_api_key_wo_version` (Number) Version trigger for venafi_api_key_wo. Increment to update the value.
 - `venafi_baseurl` (String) Venafi Baseurl
 - `venafi_client_id` (String) Venafi Client ID that was used when the access token was generated
 - `venafi_refresh_token` (String, Sensitive) Venafi Refresh Token to use when the Access Token is expired (Relevant when using TPP)
+- `venafi_refresh_token_wo` (String, Sensitive) venafi_refresh_token (write-only, not stored in state). Requires Terraform 1.11+. Bump venafi_refresh_token_wo_version to change it.
+- `venafi_refresh_token_wo_version` (Number) Version trigger for venafi_refresh_token_wo. Increment to update the value.
 - `venafi_use_tpp` (Boolean) Venafi using TPP
 - `venafi_zone` (String) Venafi Zone
 
 ### Read-Only
 
 - `id` (String) The ID of this resource.
+
+<a id="nestedblock--retry"></a>
+### Nested Schema for `retry`
+
+Optional:
+
+- `error_message_regex` (List of String) Regular expressions matched against the error message. If any matches, the operation is retried.
+- `interval_seconds` (Number) Wait before the first retry, in seconds. The wait doubles on each retry.
+- `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
+- `max_retries` (Number) Maximum number of retries after the first attempt.
+- `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
 
 

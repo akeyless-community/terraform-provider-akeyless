@@ -27,14 +27,19 @@ Gitlab dynamic secret resource.
 - `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
 - `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `gitlab_access_token` (String, Sensitive) Gitlab access token
+- `gitlab_access_token_wo` (String, Sensitive) Gitlab access token (write-only, not stored in state). Requires Terraform 1.11+. Bump gitlab_access_token_wo_version to change it.
+- `gitlab_access_token_wo_version` (Number) Version trigger for gitlab_access_token_wo. Increment to update the password.
 - `gitlab_access_type` (String) Gitlab access token type [project,group]
 - `gitlab_certificate` (String, Sensitive) Gitlab tls certificate (base64 encoded)
+- `gitlab_certificate_wo` (String, Sensitive) Gitlab tls certificate (base64 encoded) (write-only, not stored in state). Requires Terraform 1.11+. Bump gitlab_certificate_wo_version to change it.
+- `gitlab_certificate_wo_version` (Number) Version trigger for gitlab_certificate_wo. Increment to update the password.
 - `gitlab_role` (String) Gitlab role
 - `gitlab_token_scopes` (String) Comma-separated list of access token scopes to grant
 - `gitlab_url` (String) Gitlab base url
 - `group_name` (String) Gitlab group name, required for access-type=group
 - `installation_organization` (String) Gitlab project name, required for access-type=project
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
+- `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `skip_dry_run` (Boolean) Skip dry run
 - `tags` (Set of String) Add tags attached to this object
 - `target_name` (String) Target name
@@ -43,5 +48,16 @@ Gitlab dynamic secret resource.
 ### Read-Only
 
 - `id` (String) The ID of this resource.
+
+<a id="nestedblock--retry"></a>
+### Nested Schema for `retry`
+
+Optional:
+
+- `error_message_regex` (List of String) Regular expressions matched against the error message. If any matches, the operation is retried.
+- `interval_seconds` (Number) Wait before the first retry, in seconds. The wait doubles on each retry.
+- `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
+- `max_retries` (Number) Maximum number of retries after the first attempt.
+- `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
 
 
