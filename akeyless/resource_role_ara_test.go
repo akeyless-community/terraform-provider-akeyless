@@ -84,3 +84,27 @@ func TestRoleCreateCleansUpOnFailure(t *testing.T) {
 		t.Fatalf("diags report a failed delete: %v", diags)
 	}
 }
+
+// An unchanged ara-rule must not be deleted and set again on update: the
+// server returns ara_allow_access, the config holds allow_access.
+func TestExtractRulesToSetKeepsUnchangedAraRule(t *testing.T) {
+	d := schema.TestResourceDataRaw(t, resourceRole().Schema, map[string]interface{}{"name": "r1"})
+
+	oldRules := extractRoleRuleOldValues([]akeyless_api.PathRule{{
+		Path:         akeyless_api.PtrString("/a/*"),
+		Type:         akeyless_api.PtrString("ara-rule"),
+		Capabilities: []string{"ara_allow_access"},
+	}})
+	newRules := []any{map[string]any{
+		"capability": []string{"allow_access"},
+		"path":       "/a/*",
+		"rule_type":  "ara-rule",
+	}}
+
+	if toAdd := extractRulesToSet(d, newRules, oldRules); len(toAdd) != 0 {
+		t.Errorf("rules to add = %v, want none", toAdd)
+	}
+	if toDelete := extractRulesToSet(d, oldRules, newRules); len(toDelete) != 0 {
+		t.Errorf("rules to delete = %v, want none", toDelete)
+	}
+}

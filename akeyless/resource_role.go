@@ -1211,7 +1211,14 @@ func extractRoleRuleOldValues(roleRules []akeyless_api.PathRule) []interface{} {
 	for _, val := range roleRules {
 		rulesMap := make(map[string]interface{})
 
-		rulesMap["capability"] = val.Capabilities
+		// Compare in the config's form, or an unchanged ara-rule is deleted
+		// and set again on every update.
+		capabilities := val.Capabilities
+		if *val.Type == "ara-rule" {
+			capabilities = convertAraCapabilities(capabilities)
+		}
+
+		rulesMap["capability"] = capabilities
 		rulesMap["path"] = *val.Path
 		rulesMap["rule_type"] = *val.Type
 

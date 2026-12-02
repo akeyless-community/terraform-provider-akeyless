@@ -37,6 +37,31 @@ func TestRoleResourceWithAraRule(t *testing.T) {
 		}
 	`, rolePath)
 
+	// Same rule, only the dashboard access changes.
+	configAccessOnly := fmt.Sprintf(`
+		resource "akeyless_role" "test_role" {
+			name = "%v"
+			rules {
+				capability = ["allow_access"]
+				path       = "/*"
+				rule_type  = "ara-rule"
+			}
+			ara_reports_access = "all"
+		}
+	`, rolePath)
+
+	// Removing the field sends none.
+	configNoAccess := fmt.Sprintf(`
+		resource "akeyless_role" "test_role" {
+			name = "%v"
+			rules {
+				capability = ["allow_access"]
+				path       = "/*"
+				rule_type  = "ara-rule"
+			}
+		}
+	`, rolePath)
+
 	resource.Test(t, resource.TestCase{
 		ProviderFactories: providerFactories,
 		Steps: []resource.TestStep{
@@ -60,6 +85,23 @@ func TestRoleResourceWithAraRule(t *testing.T) {
 						"rule_type": "ara-rule",
 					}),
 					resource.TestCheckResourceAttr("akeyless_role.test_role", "ara_reports_access", "scoped"),
+				),
+			},
+			{
+				Config: configAccessOnly,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckTypeSetElemNestedAttrs("akeyless_role.test_role", "rules.*", map[string]string{
+						"path":         "/*",
+						"rule_type":    "ara-rule",
+						"capability.0": "allow_access",
+					}),
+					resource.TestCheckResourceAttr("akeyless_role.test_role", "ara_reports_access", "all"),
+				),
+			},
+			{
+				Config: configNoAccess,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("akeyless_role.test_role", "ara_reports_access", ""),
 				),
 			},
 		},
