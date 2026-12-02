@@ -55,6 +55,11 @@ resource "akeyless_role" "role" {
     path = "/*"
     rule_type = "auth-method-rule"
   }
+  rules {
+    capability = ["allow_access"]
+    path = "/ai-connectors/*"
+    rule_type = "ara-rule"
+  }
 }
 
 data "akeyless_role" "demo-role" {
@@ -77,6 +82,7 @@ output "demo-role" {
 
 - `analytics_access` (String) Allow this role to view analytics. Currently only 'none', 'own' and 'all' values are supported, allowing associated auth methods to view reports produced by the same auth methods.
 - `approve_access_request` (String) Allow this role to approve Access Requests for items. Currently only 'none', 'scoped' and 'all' values are supported.
+- `ara_reports_access` (String) Allow this role to view the Agentic Runtime Authority Dashboard. Currently only 'none', 'scoped', 'all' values are supported.
 - `assoc_auth_method` (Block Set, Deprecated) Create an association between role and auth method (see [below for nested schema](#nestedblock--assoc_auth_method))
 - `audit_access` (String) Allow this role to view audit logs. Currently only 'none', 'own', 'scoped' and 'all' values are supported, allowing associated auth methods to view audit logs produced by the same auth methods.
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
@@ -133,12 +139,12 @@ Optional:
 
 Required:
 
-- `capability` (Set of String) List of the approved/denied capabilities in the path options: [read, create, update, delete, list, deny] for sra-rule type: [allow_access, request_access, justify_access_only, approval_authority, upload_files, download_files]
+- `capability` (Set of String) List of the approved/denied capabilities in the path options: [read, create, update, delete, list, deny] for sra-rule type: [allow_access, request_access, justify_access_only, approval_authority, upload_files, download_files] for ara-rule type: [allow_access]
 - `path` (String) The path the rule refers to
 
 Optional:
 
-- `rule_type` (String) item-rule, target-rule, role-rule, auth-method-rule, sra-rule
+- `rule_type` (String) item-rule, target-rule, role-rule, auth-method-rule, sra-rule, ara-rule
 
 
 <a id="nestedatt--restricted_rules"></a>
