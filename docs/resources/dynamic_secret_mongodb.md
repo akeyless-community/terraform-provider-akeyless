@@ -21,14 +21,10 @@ Mongo DB dynamic secret resource
 
 ### Optional
 
-- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `custom_username_template` (String) Customize how temporary usernames are generated using go template
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
-- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
-- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `encryption_key_name` (String) Encrypt producer with following key
-- `input_rule` (List of String) Password input rule definitions
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `mongodb_atlas_api_private_key` (String, Sensitive) MongoDB Atlas private key
 - `mongodb_atlas_api_private_key_wo` (String, Sensitive) MongoDB Atlas private key (write-only, not stored in state). Requires Terraform 1.11+. Bump mongodb_atlas_api_private_key_wo_version to change it.
@@ -47,7 +43,6 @@ Mongo DB dynamic secret resource
 - `mongodb_server_uri` (String) MongoDB server URI
 - `mongodb_uri_options` (String) MongoDB server URI options
 - `mongodb_username` (String) MongoDB server username
-- `output_rule` (List of String) Password output rule definitions
 - `password_length` (String) The length of the password to be generated
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `secure_access_bastion_issuer` (String, Deprecated) Path to the SSH Certificate Issuer for your Akeyless Bastion

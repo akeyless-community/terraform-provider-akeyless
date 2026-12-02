@@ -21,24 +21,19 @@ LDAP dynamic secret resource
 
 ### Optional
 
-- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `bind_dn` (String) Bind DN
 - `bind_dn_password` (String, Sensitive) Bind DN Password
 - `bind_dn_password_wo` (String, Sensitive) Bind DN Password (write-only, not stored in state). Requires Terraform 1.11+. Bump bind_dn_password_wo_version to change it.
 - `bind_dn_password_wo_version` (Number) Version trigger for bind_dn_password_wo. Increment to update the password.
 - `custom_username_template` (String) Customize how temporary usernames are generated using go template
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
-- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
-- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `external_username` (String) Externally provided username [true/false]
 - `fixed_user_claim_keyname` (String) For externally provided users, denotes the key-name of IdP claim to extract the username from (relevant only for external-username=true)
 - `group_dn` (String) Group DN which the temporary user should be added
 - `host_provider` (String) Host provider type [explicit/target], Default Host provider is explicit, Relevant only for Secure Remote Access of ssh cert issuer, ldap rotated secret and ldap dynamic secret
-- `input_rule` (List of String) Password input rule definitions
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `ldap_ca_cert` (String) CA Certificate File Content
 - `ldap_url` (String) LDAP Server URL
-- `output_rule` (List of String) Password output rule definitions
 - `password_length` (String) The length of the password to be generated
 - `producer_encryption_key_name` (String) Dynamic producer encryption key
 - `provider_type` (String) Provider type
