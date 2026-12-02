@@ -23,7 +23,6 @@ AWS dynamic secret resource
 
 - `access_mode` (String) The types of credentials to retrieve from AWS. Options:[iam_user,assume_role]
 - `admin_rotation_interval_days` (Number) Admin credentials rotation interval (days)
-- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `aws_access_key_id` (String) Access Key ID
 - `aws_access_secret_key` (String, Sensitive) Access Secret Key
 - `aws_access_secret_key_wo` (String, Sensitive) Access Secret Key (write-only, not stored in state). Requires Terraform 1.11+. Bump aws_access_secret_key_wo_version to change it.
@@ -38,12 +37,8 @@ AWS dynamic secret resource
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
 - `enable_admin_rotation` (Boolean) Automatic admin credentials rotation
-- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
-- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `encryption_key_name` (String) Encrypt dynamic secret details with following key
-- `input_rule` (List of String) Password input rule definitions
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
-- `output_rule` (List of String) Password output rule definitions
 - `password_length` (String) The length of the password to be generated
 - `region` (String) Region
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))

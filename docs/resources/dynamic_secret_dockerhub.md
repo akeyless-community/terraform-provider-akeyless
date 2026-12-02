@@ -21,15 +21,12 @@ Dockerhub dynamic secret resource
 
 ### Optional
 
-- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `dockerhub_password` (String, Sensitive) DockerhubPassword is either the user's password access token to manage the repository
 - `dockerhub_password_wo` (String, Sensitive) DockerhubPassword (write-only, not stored in state). Requires Terraform 1.11+. Bump dockerhub_password_wo_version to change it.
 - `dockerhub_password_wo_version` (Number) Version trigger for dockerhub_password_wo. Increment to update the password.
 - `dockerhub_token_scopes` (String) Access token scopes list (comma-separated) to give the dynamic secret valid options are in "repo:admin", "repo:write", "repo:read", "repo:public_read"
 - `dockerhub_username` (String) DockerhubUsername is the name of the user in dockerhub
-- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
-- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `producer_encryption_key_name` (String) Dynamic producer encryption key
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))

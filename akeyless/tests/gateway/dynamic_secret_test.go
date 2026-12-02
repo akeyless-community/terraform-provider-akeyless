@@ -98,8 +98,6 @@ func TestDynamicSecretAws(t *testing.T) {
 			aws_user_programmatic_access  = true
 			user_ttl                      = "30m"
 			password_length               = "16"
-			input_rule                    = ["name=in1,rule=validate input"]
-			output_rule                   = ["name=out1,rule=mask output"]
 			delete_protection             = "false"
 			description                   = "test dynamic secret"
 			enable_admin_rotation         = false
@@ -110,9 +108,6 @@ func TestDynamicSecretAws(t *testing.T) {
 			secure_access_aws_native_cli  = true
 			secure_access_delay           = 10
 			tags                          = ["tag1"]
-			ara_enabled                   = true
-			enable_agentic_runtime_authority = true
-			enable_ai_quorum              = true
 			skip_dry_run                  = true
 		}
 	`, dsName, dsPath, targetPath)
@@ -128,8 +123,6 @@ func TestDynamicSecretAws(t *testing.T) {
 			aws_role_arns                 = "arn:aws:iam::123456789012:role/UpdatedRole"
 			aws_external_id               = "updated-external-id"
 			password_length               = "20"
-			input_rule                    = ["name=in1,rule=validate input updated"]
-			output_rule                   = ["name=out1,rule=mask output updated"]
 			description                   = "updated test dynamic secret"
 			enable_admin_rotation         = false
 			admin_rotation_interval_days  = 10
@@ -141,9 +134,6 @@ func TestDynamicSecretAws(t *testing.T) {
 			secure_access_web             = true
 			secure_access_delay           = 20
 			tags                          = ["test1", "test2"]
-			ara_enabled                   = false
-			enable_agentic_runtime_authority = false
-			enable_ai_quorum              = false
 			skip_dry_run                  = false
 		}
 	`, dsName, dsPath, targetPath)
@@ -156,12 +146,6 @@ func TestDynamicSecretAws(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testutils.CheckItemExistsRemotely(dsPath),
 					resource.TestCheckResourceAttr(resourceName, "password_length", "16"),
-					resource.TestCheckResourceAttr(resourceName, "input_rule.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "input_rule.0", "name=in1,rule=validate input"),
-					resource.TestCheckResourceAttr(resourceName, "output_rule.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "output_rule.0", "name=out1,rule=mask output"),
-					resource.TestCheckResourceAttr(resourceName, "enable_agentic_runtime_authority", "true"),
-					resource.TestCheckResourceAttr(resourceName, "enable_ai_quorum", "true"),
 					resource.TestCheckResourceAttr(resourceName, "skip_dry_run", "true"),
 				),
 			},
@@ -170,12 +154,6 @@ func TestDynamicSecretAws(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testutils.CheckItemExistsRemotely(dsPath),
 					resource.TestCheckResourceAttr(resourceName, "password_length", "20"),
-					resource.TestCheckResourceAttr(resourceName, "input_rule.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "input_rule.0", "name=in1,rule=validate input updated"),
-					resource.TestCheckResourceAttr(resourceName, "output_rule.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "output_rule.0", "name=out1,rule=mask output updated"),
-					resource.TestCheckResourceAttr(resourceName, "enable_agentic_runtime_authority", "false"),
-					resource.TestCheckResourceAttr(resourceName, "enable_ai_quorum", "false"),
 					resource.TestCheckResourceAttr(resourceName, "skip_dry_run", "false"),
 				),
 			},
@@ -984,9 +962,6 @@ func TestDynamicSecretMysql(t *testing.T) {
 			mysql_port     = "%v"
 			mysql_dbname   = "%v"
 			user_ttl       = "30m"
-			ara_enabled    = true
-			enable_agentic_runtime_authority = true
-			enable_ai_quorum = true
 			skip_dry_run    = true
 		}
 	`, dsName, dsPath, targetPath, testutils.DockerMysqlUser, testutils.DockerMysqlPassword, testutils.DockerMysqlHost, testutils.DockerMysqlPort, testutils.DockerMysqlDB)
@@ -1001,9 +976,6 @@ func TestDynamicSecretMysql(t *testing.T) {
 			mysql_dbname   = "%v"
 			user_ttl       = "60m"
 			tags           = ["test1", "test2"]
-			ara_enabled    = false
-			enable_agentic_runtime_authority = false
-			enable_ai_quorum = false
 			skip_dry_run    = false
 		}
 	`, dsName, dsPath, targetPath, testutils.DockerMysqlUser, testutils.DockerMysqlPassword, testutils.DockerMysqlHost, testutils.DockerMysqlPort, testutils.DockerMysqlDB)
@@ -1018,8 +990,6 @@ func TestDynamicSecretMysql(t *testing.T) {
 				Config: config,
 				Check: resource.ComposeTestCheckFunc(
 					testutils.CheckItemExistsRemotely(dsPath),
-					resource.TestCheckResourceAttr(resourceName, "enable_agentic_runtime_authority", "true"),
-					resource.TestCheckResourceAttr(resourceName, "enable_ai_quorum", "true"),
 					resource.TestCheckResourceAttr(resourceName, "skip_dry_run", "true"),
 				),
 			},
@@ -1027,8 +997,6 @@ func TestDynamicSecretMysql(t *testing.T) {
 				Config: configUpdate,
 				Check: resource.ComposeTestCheckFunc(
 					testutils.CheckItemExistsRemotely(dsPath),
-					resource.TestCheckResourceAttr(resourceName, "enable_agentic_runtime_authority", "false"),
-					resource.TestCheckResourceAttr(resourceName, "enable_ai_quorum", "false"),
 					resource.TestCheckResourceAttr(resourceName, "skip_dry_run", "false"),
 				),
 			},
@@ -1328,8 +1296,6 @@ func TestDynamicSecretRdp(t *testing.T) {
 			rdp_host_port   = "3389"
 			rdp_user_groups = "Administrators"
 			password_length = "12"
-			input_rule      = ["name=in1,rule=validate input"]
-			output_rule     = ["name=out1,rule=mask output"]
 			user_ttl        = "30m"
 		}
 	`, dsName, dsPath, targetPath)
@@ -1344,8 +1310,6 @@ func TestDynamicSecretRdp(t *testing.T) {
 			rdp_host_port   = "3389"
 			rdp_user_groups = "Administrators"
 			password_length = "14"
-			input_rule      = ["name=in1,rule=validate input updated"]
-			output_rule     = ["name=out1,rule=mask output updated"]
 			user_ttl        = "60m"
 			tags            = ["test1", "test2"]
 		}
@@ -1359,10 +1323,6 @@ func TestDynamicSecretRdp(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testutils.CheckItemExistsRemotely(dsPath),
 					resource.TestCheckResourceAttr("akeyless_dynamic_secret_rdp."+dsName, "password_length", "12"),
-					resource.TestCheckResourceAttr("akeyless_dynamic_secret_rdp."+dsName, "input_rule.#", "1"),
-					resource.TestCheckResourceAttr("akeyless_dynamic_secret_rdp."+dsName, "input_rule.0", "name=in1,rule=validate input"),
-					resource.TestCheckResourceAttr("akeyless_dynamic_secret_rdp."+dsName, "output_rule.#", "1"),
-					resource.TestCheckResourceAttr("akeyless_dynamic_secret_rdp."+dsName, "output_rule.0", "name=out1,rule=mask output"),
 				),
 			},
 			{
@@ -1370,10 +1330,6 @@ func TestDynamicSecretRdp(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testutils.CheckItemExistsRemotely(dsPath),
 					resource.TestCheckResourceAttr("akeyless_dynamic_secret_rdp."+dsName, "password_length", "14"),
-					resource.TestCheckResourceAttr("akeyless_dynamic_secret_rdp."+dsName, "input_rule.#", "1"),
-					resource.TestCheckResourceAttr("akeyless_dynamic_secret_rdp."+dsName, "input_rule.0", "name=in1,rule=validate input updated"),
-					resource.TestCheckResourceAttr("akeyless_dynamic_secret_rdp."+dsName, "output_rule.#", "1"),
-					resource.TestCheckResourceAttr("akeyless_dynamic_secret_rdp."+dsName, "output_rule.0", "name=out1,rule=mask output updated"),
 				),
 			},
 		},
@@ -1702,8 +1658,6 @@ func TestDynamicSecretTmpCreds(t *testing.T) {
 			name         = "%v"
 			tmp_creds_id = "%v"
 			new_ttl_min  = 30
-			input_rule   = ["name=in1,rule=validate input"]
-			output_rule  = ["name=out1,rule=mask output"]
 		}
 	`, dsPath, tmpCredsId)
 
@@ -1712,8 +1666,6 @@ func TestDynamicSecretTmpCreds(t *testing.T) {
 			name         = "%v"
 			tmp_creds_id = "%v"
 			new_ttl_min  = 60
-			input_rule   = ["name=in1,rule=validate input updated"]
-			output_rule  = ["name=out1,rule=mask output updated"]
 		}
 	`, dsPath, tmpCredsId)
 
@@ -1740,20 +1692,12 @@ func TestDynamicSecretTmpCreds(t *testing.T) {
 				Config: config,
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "tmp_creds_id", tmpCredsId),
-					resource.TestCheckResourceAttr(resourceName, "input_rule.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "input_rule.0", "name=in1,rule=validate input"),
-					resource.TestCheckResourceAttr(resourceName, "output_rule.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "output_rule.0", "name=out1,rule=mask output"),
 				),
 			},
 			{
 				Config: configUpdate,
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "tmp_creds_id", tmpCredsId),
-					resource.TestCheckResourceAttr(resourceName, "input_rule.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "input_rule.0", "name=in1,rule=validate input updated"),
-					resource.TestCheckResourceAttr(resourceName, "output_rule.#", "1"),
-					resource.TestCheckResourceAttr(resourceName, "output_rule.0", "name=out1,rule=mask output updated"),
 				),
 			},
 		},

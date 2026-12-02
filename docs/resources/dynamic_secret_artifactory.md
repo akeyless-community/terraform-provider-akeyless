@@ -23,7 +23,6 @@ Artifactory dynamic secret resource
 
 ### Optional
 
-- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `artifactory_admin_name` (String) Admin name
 - `artifactory_admin_pwd` (String) Admin API Key/Password
 - `artifactory_admin_pwd_wo` (String, Sensitive) artifactory_admin_pwd (write-only, not stored in state). Requires Terraform 1.11+. Bump artifactory_admin_pwd_wo_version to change it.
@@ -32,8 +31,6 @@ Artifactory dynamic secret resource
 - `custom_username_template` (String) Customize how temporary usernames are generated using go template
 - `delete_protection` (Boolean) Protection from accidental deletion of this item
 - `description` (String) Description of the object
-- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
-- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `encryption_key_name` (String) Encrypt dynamic secret details with following key
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))

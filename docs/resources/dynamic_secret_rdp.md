@@ -22,20 +22,15 @@ RDP dynamic secret resource
 ### Optional
 
 - `allow_user_extend_session` (Number) Allow user to extend session
-- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `block_parent_target_access` (String) Block access to the parent target when using a linked target [true/false]
 - `custom_username_template` (String) Customize how temporary usernames are generated using go template
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
-- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
-- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `encryption_key_name` (String) Dynamic producer encryption key
 - `fixed_user_claim_keyname` (String) For externally provided users, denotes the key-name of IdP claim to extract the username from (relevant only for fixed-user-only=true)
 - `fixed_user_only` (String) Allow access using externally (IdP) provided username [true/false]
 - `host_provider` (String) Host provider type [explicit/target], Default Host provider is explicit, Relevant only for Secure Remote Access
-- `input_rule` (List of String) Password input rule definitions
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
-- `output_rule` (List of String) Password output rule definitions
 - `password_length` (String) The length of the password to be generated
 - `rdp_admin_name` (String) RDP Admin Name
 - `rdp_admin_pwd` (String) RDP Admin password

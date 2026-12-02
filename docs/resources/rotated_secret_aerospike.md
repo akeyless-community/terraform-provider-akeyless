@@ -23,21 +23,16 @@ Aerospike rotated secret resource
 
 ### Optional
 
-- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `authentication_credentials` (String) Authentication credentials
 - `auto_rotate` (String) Automatic rotation
 - `delete_protection` (String) Delete protection
 - `description` (String) Description
-- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
-- `enable_ai_quorum` (Boolean) Enable AI Quorum
-- `input_rule` (List of String) Password input rules
 - `item_custom_fields` (Map of String) Custom fields
 - `keep_prev_version` (String) Keep previous version
 - `key` (String) Protection key
 - `lock_on_read` (String) Lock after read
 - `lock_ttl` (String) Lock TTL
 - `max_versions` (String) Maximum versions
-- `output_rule` (List of String) Password output rules
 - `password_length` (String) Generated password length
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `rotate_on_unlock` (String) Rotate after unlock

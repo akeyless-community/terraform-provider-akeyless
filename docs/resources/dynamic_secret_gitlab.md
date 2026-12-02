@@ -21,11 +21,8 @@ Gitlab dynamic secret resource.
 
 ### Optional
 
-- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
-- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
-- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `gitlab_access_token` (String, Sensitive) Gitlab access token
 - `gitlab_access_token_wo` (String, Sensitive) Gitlab access token (write-only, not stored in state). Requires Terraform 1.11+. Bump gitlab_access_token_wo_version to change it.
 - `gitlab_access_token_wo_version` (Number) Version trigger for gitlab_access_token_wo. Increment to update the password.

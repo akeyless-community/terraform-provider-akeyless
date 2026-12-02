@@ -24,8 +24,6 @@ Manage dynamic secret temporary credentials
 ### Optional
 
 - `host` (String) Host
-- `input_rule` (List of String) Input rule definitions
-- `output_rule` (List of String) Output rule definitions
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 
 ### Read-Only
