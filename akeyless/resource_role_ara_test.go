@@ -12,3 +12,9 @@ func TestConvertAraCapabilities(t *testing.T) {
 		t.Fatalf("convertAraCapabilities() = %v, want %v", got, want)
 	}
 }
+
+func TestIsValidRuleTypeAcceptsAraRule(t *testing.T) {
+	if !isValidRuleType("ara-rule") {
+		t.Fatal(`isValidRuleType("ara-rule") = false, want true`)
+	}
+}

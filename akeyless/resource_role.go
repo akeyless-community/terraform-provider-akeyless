@@ -1366,7 +1366,7 @@ func areCapabilitiesEqual(c1, c2 []string) bool {
 
 func isValidRuleType(ruleType string) bool {
 	validRuleTypes := map[string]struct{}{
-		"item-rule": {}, "role-rule": {}, "target-rule": {}, "auth-method-rule": {}, "sra-rule": {},
+		"item-rule": {}, "role-rule": {}, "target-rule": {}, "auth-method-rule": {}, "sra-rule": {}, "ara-rule": {},
 	}
 	if _, valid := validRuleTypes[ruleType]; valid {
 		return true
