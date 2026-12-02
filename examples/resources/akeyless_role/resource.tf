@@ -40,6 +40,11 @@ resource "akeyless_role" "role" {
     path = "/*"
     rule_type = "auth-method-rule"
   }
+  rules {
+    capability = ["allow_access"]
+    path = "/ai-connectors/*"
+    rule_type = "ara-rule"
+  }
 }
 
 data "akeyless_role" "demo-role" {

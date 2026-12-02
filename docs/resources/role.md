@@ -55,6 +55,11 @@ resource "akeyless_role" "role" {
     path = "/*"
     rule_type = "auth-method-rule"
   }
+  rules {
+    capability = ["allow_access"]
+    path = "/ai-connectors/*"
+    rule_type = "ara-rule"
+  }
 }
 
 data "akeyless_role" "demo-role" {
@@ -133,12 +138,12 @@ Optional:
 
 Required:
 
-- `capability` (Set of String) List of the approved/denied capabilities in the path options: [read, create, update, delete, list, deny] for sra-rule type: [allow_access, request_access, justify_access_only, approval_authority, upload_files, download_files]
+- `capability` (Set of String) List of the approved/denied capabilities in the path options: [read, create, update, delete, list, deny] for sra-rule type: [allow_access, request_access, justify_access_only, approval_authority, upload_files, download_files] for ara-rule type: [allow_access]
 - `path` (String) The path the rule refers to
 
 Optional:
 
-- `rule_type` (String) item-rule, target-rule, role-rule, auth-method-rule, sra-rule
+- `rule_type` (String) item-rule, target-rule, role-rule, auth-method-rule, sra-rule, ara-rule
 
 
 <a id="nestedatt--restricted_rules"></a>

@@ -85,7 +85,7 @@ func resourceRole() *schema.Resource {
 						"capability": {
 							Type:        schema.TypeSet,
 							Required:    true,
-							Description: "List of the approved/denied capabilities in the path options: [read, create, update, delete, list, deny] for sra-rule type: [allow_access, request_access, justify_access_only, approval_authority, upload_files, download_files]",
+							Description: "List of the approved/denied capabilities in the path options: [read, create, update, delete, list, deny] for sra-rule type: [allow_access, request_access, justify_access_only, approval_authority, upload_files, download_files] for ara-rule type: [allow_access]",
 							Elem:        &schema.Schema{Type: schema.TypeString},
 						},
 						"path": {
@@ -96,7 +96,7 @@ func resourceRole() *schema.Resource {
 						"rule_type": {
 							Type:        schema.TypeString,
 							Optional:    true,
-							Description: "item-rule, target-rule, role-rule, auth-method-rule, sra-rule",
+							Description: "item-rule, target-rule, role-rule, auth-method-rule, sra-rule, ara-rule",
 							Default:     "item-rule",
 						},
 					},
@@ -653,8 +653,11 @@ func readObjectRules(d *schema.ResourceData, rules []akeyless_api.PathRule) erro
 				rolesDst := make(map[string]interface{})
 
 				capabilities := ruleSrc.Capabilities
-				if *ruleSrc.Type == "sra-rule" {
+				switch *ruleSrc.Type {
+				case "sra-rule":
 					capabilities = convertSraCapabilities(capabilities)
+				case "ara-rule":
+					capabilities = convertAraCapabilities(capabilities)
 				}
 
 				rolesDst["capability"] = capabilities
@@ -684,6 +687,21 @@ func convertSraCapabilities(capabilities []string) []string {
 			newCapabilities[i] = "upload_files"
 		case "sra_download_files":
 			newCapabilities[i] = "download_files"
+		}
+	}
+	return newCapabilities
+}
+
+// convertAraCapabilities maps the stored ara-rule capabilities to the names
+// used in the configuration. Unknown capabilities are kept as they are.
+func convertAraCapabilities(capabilities []string) []string {
+	newCapabilities := make([]string, len(capabilities))
+	for i, capability := range capabilities {
+		switch capability {
+		case "ara_allow_access":
+			newCapabilities[i] = "allow_access"
+		default:
+			newCapabilities[i] = capability
 		}
 	}
 	return newCapabilities
