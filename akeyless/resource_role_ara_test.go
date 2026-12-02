@@ -1,8 +1,17 @@
 package akeyless
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
+
+	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 func TestConvertAraCapabilities(t *testing.T) {
@@ -16,5 +25,62 @@ func TestConvertAraCapabilities(t *testing.T) {
 func TestIsValidRuleTypeAcceptsAraRule(t *testing.T) {
 	if !isValidRuleType("ara-rule") {
 		t.Fatal(`isValidRuleType("ara-rule") = false, want true`)
+	}
+}
+
+// A failed create must delete the role it created, by name, and leave no id
+// behind so Terraform does not store the deleted role in state.
+func TestRoleCreateCleansUpOnFailure(t *testing.T) {
+	var deleted string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/create-role":
+			_, _ = w.Write([]byte(`{}`))
+		case "/get-role":
+			_, _ = w.Write([]byte(`{"role_name":"r1","rules":{"path_rules":[]}}`))
+		case "/set-role-rule":
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"rule rejected"}`))
+		case "/delete-role":
+			var body struct {
+				Name string `json:"name"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			deleted = body.Name
+			_, _ = w.Write([]byte(`{}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	cfg := akeyless_api.NewConfiguration()
+	cfg.Servers = akeyless_api.ServerConfigurations{{URL: srv.URL}}
+	client := akeyless_api.NewAPIClient(cfg).V2Api
+	token := "t"
+	meta := &providerMeta{client: client, token: &token}
+
+	d := schema.TestResourceDataRaw(t, resourceRole().Schema, map[string]interface{}{
+		"name": "r1",
+		"rules": []interface{}{map[string]interface{}{
+			"capability": []interface{}{"read"},
+			"path":       "/a/*",
+			"rule_type":  "item-rule",
+		}},
+	})
+
+	diags := resourceRoleCreate(context.Background(), d, meta)
+	if !diags.HasError() {
+		t.Fatal("create succeeded, want an error")
+	}
+	if deleted != "r1" {
+		t.Fatalf("deleted role %q, want r1", deleted)
+	}
+	if d.Id() != "" {
+		t.Fatalf("id = %q after cleanup, want empty", d.Id())
+	}
+	if strings.Contains(fmt.Sprint(diags), "failed to be deleted") {
+		t.Fatalf("diags report a failed delete: %v", diags)
 	}
 }

@@ -274,12 +274,18 @@ func resourceRoleCreate(ctx context.Context, d *schema.ResourceData, m interface
 		return common.DiagnosticsFromErr(common.HandleError("can't create role", resp, err))
 	}
 	defer func() {
-		if !ok {
-			errInner := resourceRoleDelete(ctx, d, m)
-			if err != nil {
-				ret = diag.Diagnostics{common.ErrorDiagnostics(fmt.Sprintf("fatal error: role created with errors and failed to be deleted: %v. delete error: %v", err, errInner))}
-			}
+		if ok {
+			return
 		}
+		// The role exists, but the id is set only on success, and the delete
+		// reads the name from the id.
+		d.SetId(name)
+		if errInner := resourceRoleDelete(ctx, d, m); errInner.HasError() {
+			// Keep the id so Terraform tracks the role as tainted and replaces it.
+			ret = diag.Diagnostics{common.ErrorDiagnostics(fmt.Sprintf("fatal error: role created with errors and failed to be deleted: %v. delete error: %v", err, errInner))}
+			return
+		}
+		d.SetId("")
 	}()
 
 	// rules that created by admin of this account, and can't be removed (usually "deny" rules).
