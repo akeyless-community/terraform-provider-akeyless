@@ -24,15 +24,6 @@ func resourceDynamicSecretLdap() *schema.Resource {
 			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("bind_dn_password"), cty.GetAttrPath("bind_dn_password_wo")),
 		},
 		Schema: map[string]*schema.Schema{
-			"ara_enabled": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
-			},
-			"enable_agentic_runtime_authority": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
-			},
-			"enable_ai_quorum": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable AI Quorum",
-			},
 			"skip_dry_run": {
 				Type: schema.TypeBool, Optional: true, Description: "Skip dry run",
 			},
@@ -125,18 +116,6 @@ func resourceDynamicSecretLdap() *schema.Resource {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Description: "The length of the password to be generated",
-			},
-			"input_rule": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				Description: "Password input rule definitions",
-				Elem:        &schema.Schema{Type: schema.TypeString},
-			},
-			"output_rule": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				Description: "Password output rule definitions",
-				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
 			"secure_access_certificate_issuer": {
 				Type:        schema.TypeString,
@@ -243,8 +222,6 @@ func resourceDynamicSecretLdapCreate(d *schema.ResourceData, m interface{}) erro
 	ldapCaCert := d.Get("ldap_ca_cert").(string)
 	ldapUrl := d.Get("ldap_url").(string)
 	passwordLength := d.Get("password_length").(string)
-	inputRule := common.ExpandStringList(d.Get("input_rule").([]interface{}))
-	outputRule := common.ExpandStringList(d.Get("output_rule").([]interface{}))
 	secureAccessCertificateIssuer := d.Get("secure_access_certificate_issuer").(string)
 	secureAccessDelay := d.Get("secure_access_delay").(int)
 	secureAccessEnable := d.Get("secure_access_enable").(string)
@@ -279,8 +256,6 @@ func resourceDynamicSecretLdapCreate(d *schema.ResourceData, m interface{}) erro
 	common.GetAkeylessPtr(&body.LdapCaCert, ldapCaCert)
 	common.GetAkeylessPtr(&body.LdapUrl, ldapUrl)
 	common.GetAkeylessPtr(&body.PasswordLength, passwordLength)
-	common.GetAkeylessPtr(&body.InputRule, inputRule)
-	common.GetAkeylessPtr(&body.OutputRule, outputRule)
 	common.GetAkeylessPtr(&body.SecureAccessCertificateIssuer, secureAccessCertificateIssuer)
 	common.GetAkeylessPtr(&body.SecureAccessDelay, int64(secureAccessDelay))
 	common.GetAkeylessPtr(&body.SecureAccessEnable, secureAccessEnable)
@@ -304,15 +279,6 @@ func resourceDynamicSecretLdapCreate(d *schema.ResourceData, m interface{}) erro
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
-		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.AraEnabled, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAgenticRuntimeAuthority, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
-		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
@@ -401,9 +367,6 @@ func resourceDynamicSecretLdapRead(d *schema.ResourceData, m interface{}) error 
 		}
 	}
 
-	if err = setAgenticRulesReadFields(d, rOut.AgenticRules); err != nil {
-		return err
-	}
 	if err = setDynamicSecretSkipDryRunReadField(d, rOut.SkipDryRun); err != nil {
 		return err
 	}
@@ -446,8 +409,6 @@ func resourceDynamicSecretLdapUpdate(d *schema.ResourceData, m interface{}) erro
 	ldapCaCert := d.Get("ldap_ca_cert").(string)
 	ldapUrl := d.Get("ldap_url").(string)
 	passwordLength := d.Get("password_length").(string)
-	inputRule := common.ExpandStringList(d.Get("input_rule").([]interface{}))
-	outputRule := common.ExpandStringList(d.Get("output_rule").([]interface{}))
 	secureAccessCertificateIssuer := d.Get("secure_access_certificate_issuer").(string)
 	secureAccessDelay := d.Get("secure_access_delay").(int)
 	secureAccessEnable := d.Get("secure_access_enable").(string)
@@ -482,8 +443,6 @@ func resourceDynamicSecretLdapUpdate(d *schema.ResourceData, m interface{}) erro
 	common.GetAkeylessPtr(&body.LdapCaCert, ldapCaCert)
 	common.GetAkeylessPtr(&body.LdapUrl, ldapUrl)
 	common.GetAkeylessPtr(&body.PasswordLength, passwordLength)
-	common.GetAkeylessPtr(&body.InputRule, inputRule)
-	common.GetAkeylessPtr(&body.OutputRule, outputRule)
 	common.GetAkeylessPtr(&body.SecureAccessCertificateIssuer, secureAccessCertificateIssuer)
 	common.GetAkeylessPtr(&body.SecureAccessDelay, int64(secureAccessDelay))
 	common.GetAkeylessPtr(&body.SecureAccessEnable, secureAccessEnable)
@@ -507,15 +466,6 @@ func resourceDynamicSecretLdapUpdate(d *schema.ResourceData, m interface{}) erro
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
-		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.AraEnabled, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAgenticRuntimeAuthority, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
-		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}

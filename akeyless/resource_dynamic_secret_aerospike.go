@@ -50,33 +50,6 @@ func resourceDynamicSecretAerospike() *schema.Resource {
 				Optional:    true,
 				Description: "Generated password length",
 			},
-			"input_rule": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				Elem:        &schema.Schema{Type: schema.TypeString},
-				Description: "Password input rules",
-			},
-			"output_rule": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				Elem:        &schema.Schema{Type: schema.TypeString},
-				Description: "Password output rules",
-			},
-			"ara_enabled": {
-				Type:        schema.TypeBool,
-				Optional:    true,
-				Description: "Enable Agentic Runtime Authority",
-			},
-			"enable_agentic_runtime_authority": {
-				Type:        schema.TypeBool,
-				Optional:    true,
-				Description: "Enable Agentic Runtime Authority",
-			},
-			"enable_ai_quorum": {
-				Type:        schema.TypeBool,
-				Optional:    true,
-				Description: "Enable AI Quorum",
-			},
 			"skip_dry_run": {
 				Type:        schema.TypeBool,
 				Optional:    true,
@@ -128,7 +101,6 @@ func resourceDynamicSecretAerospikeCreate(d *schema.ResourceData, m interface{})
 	client, token := *provider.client, *provider.token
 	name := d.Get("name").(string)
 	roles := common.ExpandStringList(d.Get("aerospike_roles").([]interface{}))
-	input, output := common.ExpandStringList(d.Get("input_rule").([]interface{})), common.ExpandStringList(d.Get("output_rule").([]interface{}))
 	targetName := d.Get("target_name").(string)
 	userTtl := d.Get("user_ttl").(string)
 	customUsernameTemplate := d.Get("custom_username_template").(string)
@@ -144,7 +116,7 @@ func resourceDynamicSecretAerospikeCreate(d *schema.ResourceData, m interface{})
 	for k, v := range fields {
 		custom[k] = v.(string)
 	}
-	body := akeyless_api.DynamicSecretCreateAerospike{Name: name, Token: &token, AerospikeRoles: roles, InputRule: input, OutputRule: output}
+	body := akeyless_api.DynamicSecretCreateAerospike{Name: name, Token: &token, AerospikeRoles: roles}
 	common.GetAkeylessPtr(&body.TargetName, targetName)
 	common.GetAkeylessPtr(&body.UserTtl, userTtl)
 	common.GetAkeylessPtr(&body.CustomUsernameTemplate, customUsernameTemplate)
@@ -157,15 +129,6 @@ func resourceDynamicSecretAerospikeCreate(d *schema.ResourceData, m interface{})
 	common.GetAkeylessPtr(&body.Description, description)
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
-		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.AraEnabled, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAgenticRuntimeAuthority, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
-		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
@@ -187,7 +150,6 @@ func resourceDynamicSecretAerospikeUpdate(d *schema.ResourceData, m interface{})
 	client, token := *provider.client, *provider.token
 	name := d.Get("name").(string)
 	roles := common.ExpandStringList(d.Get("aerospike_roles").([]interface{}))
-	input, output := common.ExpandStringList(d.Get("input_rule").([]interface{})), common.ExpandStringList(d.Get("output_rule").([]interface{}))
 	targetName := d.Get("target_name").(string)
 	userTtl := d.Get("user_ttl").(string)
 	customUsernameTemplate := d.Get("custom_username_template").(string)
@@ -203,7 +165,7 @@ func resourceDynamicSecretAerospikeUpdate(d *schema.ResourceData, m interface{})
 	for k, v := range fields {
 		custom[k] = v.(string)
 	}
-	body := akeyless_api.DynamicSecretUpdateAerospike{Name: name, Token: &token, AerospikeRoles: roles, InputRule: input, OutputRule: output}
+	body := akeyless_api.DynamicSecretUpdateAerospike{Name: name, Token: &token, AerospikeRoles: roles}
 	common.GetAkeylessPtr(&body.TargetName, targetName)
 	common.GetAkeylessPtr(&body.UserTtl, userTtl)
 	common.GetAkeylessPtr(&body.CustomUsernameTemplate, customUsernameTemplate)
@@ -216,15 +178,6 @@ func resourceDynamicSecretAerospikeUpdate(d *schema.ResourceData, m interface{})
 	common.GetAkeylessPtr(&body.Description, description)
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
-		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.AraEnabled, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAgenticRuntimeAuthority, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
-		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
@@ -313,9 +266,6 @@ func resourceDynamicSecretAerospikeRead(d *schema.ResourceData, m interface{}) e
 				return err
 			}
 		}
-	}
-	if err := setAgenticRulesReadFields(d, out.AgenticRules); err != nil {
-		return err
 	}
 	return nil
 }
