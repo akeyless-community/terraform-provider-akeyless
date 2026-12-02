@@ -144,6 +144,11 @@ func resourceRole() *schema.Resource {
 				Optional:    true,
 				Description: "Allow this role to view SRA Clusters. Currently only 'none', 'scoped', 'all' values are supported.",
 			},
+			"ara_reports_access": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Allow this role to view the Agentic Runtime Authority Dashboard. Currently only 'none', 'scoped', 'all' values are supported.",
+			},
 			"usage_reports_access": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -230,6 +235,7 @@ func resourceRoleCreate(ctx context.Context, d *schema.ResourceData, m interface
 	analyticsAccess := d.Get("analytics_access").(string)
 	gwAnalyticsAccess := d.Get("gw_analytics_access").(string)
 	sraReportsAccess := d.Get("sra_reports_access").(string)
+	araReportsAccess := d.Get("ara_reports_access").(string)
 	usageReportsAccess := d.Get("usage_reports_access").(string)
 	eventCenterAccess := d.Get("event_center_access").(string)
 	eventForwardersAccess := d.Get("event_forwarders_access").(string)
@@ -250,6 +256,7 @@ func resourceRoleCreate(ctx context.Context, d *schema.ResourceData, m interface
 	common.GetAkeylessPtr(&body.AnalyticsAccess, analyticsAccess)
 	common.GetAkeylessPtr(&body.GwAnalyticsAccess, gwAnalyticsAccess)
 	common.GetAkeylessPtr(&body.SraReportsAccess, sraReportsAccess)
+	common.GetAkeylessPtr(&body.AraReportsAccess, araReportsAccess)
 	common.GetAkeylessPtr(&body.UsageReportsAccess, usageReportsAccess)
 	common.GetAkeylessPtr(&body.EventCenterAccess, eventCenterAccess)
 	common.GetAkeylessPtr(&body.EventForwardersAccess, eventForwardersAccess)
@@ -1017,6 +1024,13 @@ func getNewAccessRules(d *schema.ResourceData) []interface{} {
 		accessRules = append(accessRules, sraReportsAccessMap)
 	}
 
+	araReportsAccess := d.Get("ara_reports_access").(string)
+	if araReportsAccess != "" {
+		path := convertPathNameOpposite(araReportsAccess)
+		araReportsAccessMap := map[string]interface{}{"capability": "read", "path": path, "rule_type": "ara-reports-rule"}
+		accessRules = append(accessRules, araReportsAccessMap)
+	}
+
 	usageReportsAccess := d.Get("usage_reports_access").(string)
 	if usageReportsAccess != "" {
 		path := convertPathNameOpposite(usageReportsAccess)
@@ -1074,6 +1088,7 @@ func updateRoleAccessRules(ctx context.Context, name, description, deleteProtect
 		analyticsAccess       = "none"
 		gwAnalyticsAccess     = "none"
 		sraReportsAccess      = "none"
+		araReportsAccess      = "none"
 		usageReportsAccess    = "none"
 		eventCenterAccess     = "none"
 		eventForwardersAccess = "none"
@@ -1095,6 +1110,8 @@ func updateRoleAccessRules(ctx context.Context, name, description, deleteProtect
 			gwAnalyticsAccess = rulePath
 		case "sra-reports-rule":
 			sraReportsAccess = rulePath
+		case "ara-reports-rule":
+			araReportsAccess = rulePath
 		case "usage-reports-rule":
 			usageReportsAccess = rulePath
 		case "event-rule":
@@ -1117,6 +1134,7 @@ func updateRoleAccessRules(ctx context.Context, name, description, deleteProtect
 		AnalyticsAccess:      akeyless_api.PtrString(analyticsAccess),
 		GwAnalyticsAccess:    akeyless_api.PtrString(gwAnalyticsAccess),
 		SraReportsAccess:     akeyless_api.PtrString(sraReportsAccess),
+		AraReportsAccess:     akeyless_api.PtrString(araReportsAccess),
 		UsageReportsAccess:   akeyless_api.PtrString(usageReportsAccess),
 		EventCenterAccess:    akeyless_api.PtrString(eventCenterAccess),
 		EventForwarderAccess: akeyless_api.PtrString(eventForwardersAccess),
@@ -1224,6 +1242,7 @@ func generateEmptyAccessRulesSet() []any {
 	reportsRule := map[string]any{"capability": accessCap, "path": "", "rule_type": "reports-rule"}
 	gwReportsRule := map[string]any{"capability": accessCap, "path": "", "rule_type": "gw-reports-rule"}
 	sraReportsRule := map[string]any{"capability": accessCap, "path": "", "rule_type": "sra-reports-rule"}
+	araReportsRule := map[string]any{"capability": accessCap, "path": "", "rule_type": "ara-reports-rule"}
 	UsageReportRule := map[string]any{"capability": accessCap, "path": "", "rule_type": "usage-reports-rule"}
 	eventRule := map[string]any{"capability": accessCap, "path": "", "rule_type": "event-rule"}
 	eventForwarderRule := map[string]any{"capability": accessCapAll, "path": "", "rule_type": "event-forwarder-rule"}
@@ -1231,7 +1250,7 @@ func generateEmptyAccessRulesSet() []any {
 	unlockSecretsRule := map[string]any{"capability": accessCap, "path": "", "rule_type": "unlock-secrets-rule"}
 	approveAccessRequestRule := map[string]any{"capability": accessCap, "path": "", "rule_type": "approve-access-request-rule"}
 
-	return []any{searchRule, reportsRule, gwReportsRule, sraReportsRule, UsageReportRule, eventRule, eventForwarderRule, isiRule, unlockSecretsRule, approveAccessRequestRule}
+	return []any{searchRule, reportsRule, gwReportsRule, sraReportsRule, araReportsRule, UsageReportRule, eventRule, eventForwarderRule, isiRule, unlockSecretsRule, approveAccessRequestRule}
 }
 
 func isAccessRule(ruleType string) bool {
@@ -1239,6 +1258,7 @@ func isAccessRule(ruleType string) bool {
 		ruleType == "reports-rule" ||
 		ruleType == "gw-reports-rule" ||
 		ruleType == "sra-reports-rule" ||
+		ruleType == "ara-reports-rule" ||
 		ruleType == "usage-reports-rule" ||
 		ruleType == "event-rule" ||
 		ruleType == "event-forwarder-rule" ||
@@ -1259,6 +1279,8 @@ func setAccessRuleField(d *schema.ResourceData, roleType, rolePath string) error
 		return d.Set("gw_analytics_access", rolePath)
 	case "sra-reports-rule":
 		return d.Set("sra_reports_access", rolePath)
+	case "ara-reports-rule":
+		return d.Set("ara_reports_access", rolePath)
 	case "usage-reports-rule":
 		return d.Set("usage_reports_access", rolePath)
 	case "event-rule":

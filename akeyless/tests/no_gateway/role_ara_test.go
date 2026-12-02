@@ -21,6 +21,7 @@ func TestRoleResourceWithAraRule(t *testing.T) {
 				path       = "%v"
 				rule_type  = "ara-rule"
 			}
+			ara_reports_access = "all"
 		}
 	`, rolePath, RULE_PATH)
 
@@ -32,6 +33,7 @@ func TestRoleResourceWithAraRule(t *testing.T) {
 				path       = "/*"
 				rule_type  = "ara-rule"
 			}
+			ara_reports_access = "scoped"
 		}
 	`, rolePath)
 
@@ -47,6 +49,7 @@ func TestRoleResourceWithAraRule(t *testing.T) {
 						"capability.#": "1",
 						"capability.0": "allow_access",
 					}),
+					resource.TestCheckResourceAttr("akeyless_role.test_role", "ara_reports_access", "all"),
 				),
 			},
 			{
@@ -56,6 +59,7 @@ func TestRoleResourceWithAraRule(t *testing.T) {
 						"path":      "/*",
 						"rule_type": "ara-rule",
 					}),
+					resource.TestCheckResourceAttr("akeyless_role.test_role", "ara_reports_access", "scoped"),
 				),
 			},
 		},
