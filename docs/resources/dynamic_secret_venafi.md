@@ -24,9 +24,12 @@ Venafi dynamic secret resource
 - `admin_rotation_interval_days` (Number) Admin credentials rotation interval (days)
 - `allow_subdomains` (Boolean) Allow subdomains
 - `allowed_domains` (Set of String) Allowed domains
+- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `auto_generated_folder` (String) Auto generated folder
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `enable_admin_rotation` (Boolean) Automatic admin credentials rotation
+- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
+- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `producer_encryption_key_name` (String) Dynamic producer encryption key
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))

@@ -22,10 +22,15 @@ Aerospike dynamic secret resource
 ### Optional
 
 - `aerospike_roles` (List of String) Aerospike roles
+- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `custom_username_template` (String) Temporary username template
 - `delete_protection` (String) Delete protection
 - `description` (String) Description
+- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
+- `enable_ai_quorum` (Boolean) Enable AI Quorum
+- `input_rule` (List of String) Password input rules
 - `item_custom_fields` (Map of String) Custom fields
+- `output_rule` (List of String) Password output rules
 - `password_length` (String) Generated password length
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `skip_dry_run` (Boolean) Skip dry run

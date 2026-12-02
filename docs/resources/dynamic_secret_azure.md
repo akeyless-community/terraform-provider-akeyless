@@ -22,6 +22,7 @@ Azure AD dynamic secret resource
 ### Optional
 
 - `app_obj_id` (String) Azure App Object Id
+- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `azure_administrative_unit` (String) Azure AD administrative unit (relevant only when azure-user-portal-access=true)
 - `azure_client_id` (String) Azure Client ID
 - `azure_client_secret` (String, Sensitive) Azure Client Secret
@@ -31,10 +32,14 @@ Azure AD dynamic secret resource
 - `custom_username_template` (String) Customize how temporary usernames are generated using go template
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
+- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
+- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `encryption_key_name` (String) Dynamic secret encryption key
 - `fixed_user_claim_keyname` (String) FixedUserClaimKeyname
 - `fixed_user_only` (Boolean) Fixed user
+- `input_rule` (List of String) Password input rule definitions
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
+- `output_rule` (List of String) Password output rule definitions
 - `password_length` (String) The length of the password to be generated
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `secure_access_enable` (String) Enable/Disable secure remote access [true/false]

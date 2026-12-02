@@ -27,6 +27,15 @@ func resourceStaticSecret() *schema.Resource {
 			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("value"), cty.GetAttrPath("value_wo")),
 		},
 		Schema: map[string]*schema.Schema{
+			"ara_enabled": {
+				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
+			},
+			"enable_agentic_runtime_authority": {
+				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
+			},
+			"enable_ai_quorum": {
+				Type: schema.TypeBool, Optional: true, Description: "Enable AI Quorum",
+			},
 			"path": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -118,6 +127,20 @@ func resourceStaticSecret() *schema.Resource {
 				Optional:    true,
 				Sensitive:   true,
 				Description: "Additional custom fields to associate with the item (e.g fieldName1=value1) (relevant only for type 'password')",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+			"input_rule": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Password input rule definitions",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+			"output_rule": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Password output rule definitions",
 				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
 			"version": {
@@ -272,6 +295,8 @@ func resourceStaticSecretCreate(d *schema.ResourceData, m any) error {
 	password := common.EffectiveSecretValue(d, "password", "password_wo")
 	username := d.Get("username").(string)
 	customField := d.Get("custom_field").(map[string]any)
+	inputRule := common.ExpandStringList(d.Get("input_rule").([]interface{}))
+	outputRule := common.ExpandStringList(d.Get("output_rule").([]interface{}))
 	ProtectionKey := d.Get("protection_key").(string)
 	multilineValue := d.Get("multiline_value").(bool)
 	description := d.Get("description").(string)
@@ -313,6 +338,8 @@ func resourceStaticSecretCreate(d *schema.ResourceData, m any) error {
 	common.GetAkeylessPtr(&body.Password, password)
 	common.GetAkeylessPtr(&body.Username, username)
 	common.GetAkeylessPtr(&body.CustomField, customField)
+	common.GetAkeylessPtr(&body.InputRule, inputRule)
+	common.GetAkeylessPtr(&body.OutputRule, outputRule)
 	common.GetAkeylessPtr(&body.Description, description)
 	common.GetAkeylessPtr(&body.SecureAccessEnable, secureAccessEnable)
 	common.GetAkeylessPtr(&body.SecureAccessSshCreds, secureAccessSshCreds)
@@ -332,6 +359,15 @@ func resourceStaticSecretCreate(d *schema.ResourceData, m any) error {
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
+		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.AraEnabled, raw.True())
+		}
+		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.EnableAgenticRuntimeAuthority, raw.True())
+		}
+		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
+		}
 		if raw := rawConfig.GetAttr("secure_access_enforce_hosts_restriction"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SecureAccessEnforceHostsRestriction, raw.True())
 		}
@@ -495,6 +531,10 @@ func resourceStaticSecretRead(d *schema.ResourceData, m any) error {
 		}
 	}
 
+	if err = setAgenticRulesReadFields(d, itemOut.ItemGeneralInfo.AgenticRules); err != nil {
+		return err
+	}
+
 	common.GetSraFromItem(d, itemOut)
 	if err = common.SetSraHostProvider(d, itemOut.ItemGeneralInfo.SecureRemoteAccessDetails); err != nil {
 		return err
@@ -629,6 +669,15 @@ func resourceStaticSecretUpdate(d *schema.ResourceData, m any) error {
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
+		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&bodyItem.AraEnabled, raw.True())
+		}
+		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&bodyItem.EnableAgenticRuntimeAuthority, raw.True())
+		}
+		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
+			common.GetAkeylessPtr(&bodyItem.EnableAiQuorum, raw.True())
+		}
 		if raw := rawConfig.GetAttr("secure_access_enforce_hosts_restriction"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&bodyItem.SecureAccessEnforceHostsRestriction, raw.True())
 		}

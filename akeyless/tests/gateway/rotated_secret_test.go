@@ -40,6 +40,9 @@ func TestRotatedSecretAwsResource(t *testing.T) {
 			api_key 					= "test"
 			grace_rotation 				= "true"
 			description 				= "aaaa"
+			ara_enabled 				= true
+			enable_agentic_runtime_authority = true
+			enable_ai_quorum 			= true
 			skip_dry_run 				= true
 		}
 	`, rsName, rsPath, targetPath)
@@ -54,6 +57,9 @@ func TestRotatedSecretAwsResource(t *testing.T) {
 			api_key 					= "test"
 			grace_rotation 				= "true"
 			description 				= "bbbb"
+			ara_enabled 				= false
+			enable_agentic_runtime_authority = false
+			enable_ai_quorum 			= false
 			skip_dry_run 				= false
 		}
 	`, rsName, rsPath, targetPath)
@@ -264,6 +270,8 @@ func TestRotatedSecretCustomResource(t *testing.T) {
 			name 						= "%v"
 			target_name 				= "%v"
 			custom_payload 				= "payload1"
+			input_rule 					= ["name=in1,rule=validate input"]
+			output_rule 				= ["name=out1,rule=mask output"]
 			use_capital_letters 		= "true"
 			use_lower_letters 			= "true"
 			use_numbers 				= "true"
@@ -277,6 +285,8 @@ func TestRotatedSecretCustomResource(t *testing.T) {
 			name 						= "%v"
 			target_name 				= "%v"
 			custom_payload 				= "payload2"
+			input_rule 					= ["name=in1,rule=validate input updated"]
+			output_rule 				= ["name=out1,rule=mask output updated"]
 			use_capital_letters 		= "true"
 			use_lower_letters 			= "true"
 			use_numbers 				= "true"
@@ -294,6 +304,10 @@ func TestRotatedSecretCustomResource(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testutils.CheckItemExistsRemotely(rsPath),
 					resource.TestCheckResourceAttr(resourceName, "custom_payload", "payload1"),
+					resource.TestCheckResourceAttr(resourceName, "input_rule.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "input_rule.0", "name=in1,rule=validate input"),
+					resource.TestCheckResourceAttr(resourceName, "output_rule.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "output_rule.0", "name=out1,rule=mask output"),
 					resource.TestCheckResourceAttr(resourceName, "use_capital_letters", "true"),
 					resource.TestCheckResourceAttr(resourceName, "use_lower_letters", "true"),
 					resource.TestCheckResourceAttr(resourceName, "use_numbers", "true"),
@@ -305,6 +319,10 @@ func TestRotatedSecretCustomResource(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testutils.CheckItemExistsRemotely(rsPath),
 					resource.TestCheckResourceAttr(resourceName, "custom_payload", "payload2"),
+					resource.TestCheckResourceAttr(resourceName, "input_rule.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "input_rule.0", "name=in1,rule=validate input updated"),
+					resource.TestCheckResourceAttr(resourceName, "output_rule.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "output_rule.0", "name=out1,rule=mask output updated"),
 					resource.TestCheckResourceAttr(resourceName, "use_capital_letters", "true"),
 					resource.TestCheckResourceAttr(resourceName, "use_lower_letters", "true"),
 					resource.TestCheckResourceAttr(resourceName, "use_numbers", "true"),
@@ -1362,6 +1380,8 @@ func TestRotatedSecretHashiVaultResource(t *testing.T) {
 			target_name 			= "%v"
 			description 			= "aaaa"
 			password_length 		= "12"
+			input_rule 			= ["name=in1,rule=validate input"]
+			output_rule 			= ["name=out1,rule=mask output"]
 			rotation_event_in 		= ["1", "7"]
 		}
 	`, rsName, rsPath, targetPath)
@@ -1372,6 +1392,8 @@ func TestRotatedSecretHashiVaultResource(t *testing.T) {
 			target_name 			= "%v"
 			description 			= "bbbb"
 			password_length 		= "14"
+			input_rule 				= ["name=in2,rule=validate input updated"]
+			output_rule 			= ["name=out1,rule=mask output updated"]
 			rotation_event_in 		= ["2", "8", "14"]
 		}
 	`, rsName, rsPath, targetPath)
@@ -1384,6 +1406,10 @@ func TestRotatedSecretHashiVaultResource(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testutils.CheckItemExistsRemotely(rsPath),
 					resource.TestCheckResourceAttr(resourceName, "password_length", "12"),
+					resource.TestCheckResourceAttr(resourceName, "input_rule.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "input_rule.0", "name=in1,rule=validate input"),
+					resource.TestCheckResourceAttr(resourceName, "output_rule.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "output_rule.0", "name=out1,rule=mask output"),
 				),
 			},
 			{
@@ -1391,6 +1417,10 @@ func TestRotatedSecretHashiVaultResource(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testutils.CheckItemExistsRemotely(rsPath),
 					resource.TestCheckResourceAttr(resourceName, "password_length", "14"),
+					resource.TestCheckResourceAttr(resourceName, "input_rule.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "input_rule.0", "name=in2,rule=validate input updated"),
+					resource.TestCheckResourceAttr(resourceName, "output_rule.#", "1"),
+					resource.TestCheckResourceAttr(resourceName, "output_rule.0", "name=out1,rule=mask output updated"),
 				),
 			},
 		},

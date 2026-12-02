@@ -56,6 +56,9 @@ func TestStaticResource(t *testing.T) {
 			accessibility 		= "regular"
 			multiline_value 	= false
 			change_event 		= "true"
+			ara_enabled 		= true
+			enable_agentic_runtime_authority = true
+			enable_ai_quorum 	= true
 		}
 	`, secretName, secretPath)
 
@@ -68,6 +71,9 @@ func TestStaticResource(t *testing.T) {
 			secure_access_url 			= "http://abc.com"
 			tags 						= ["t1", "t3"]
 			description 				= "bbbb"
+			ara_enabled 				= false
+			enable_agentic_runtime_authority = false
+			enable_ai_quorum 			= false
 		}
 	`, secretName, secretPath)
 
@@ -97,6 +103,8 @@ func TestStaticResource(t *testing.T) {
 					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "accessibility", "regular"),
 					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "multiline_value", "false"),
 					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "change_event", "true"),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "enable_agentic_runtime_authority", "true"),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "enable_ai_quorum", "true"),
 				),
 			},
 			{
@@ -104,6 +112,8 @@ func TestStaticResource(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					checkSecretExistsRemotely(secretPath),
 					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "description", "bbbb"),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "enable_agentic_runtime_authority", "false"),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "enable_ai_quorum", "false"),
 				),
 			},
 			{
@@ -116,7 +126,7 @@ func TestStaticResource(t *testing.T) {
 				ResourceName:            "akeyless_static_secret.test_secret",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"value", "password", "ignore_cache", "accessibility", "format", "keep_prev_version", "max_versions", "multiline_value", "secure_access_enable", "change_event"},
+				ImportStateVerifyIgnore: []string{"value", "password", "ignore_cache", "accessibility", "format", "keep_prev_version", "max_versions", "multiline_value", "secure_access_enable", "change_event", "ara_enabled", "enable_agentic_runtime_authority", "enable_ai_quorum"},
 			},
 		},
 	})
@@ -183,6 +193,62 @@ func TestStaticPasswordResource(t *testing.T) {
 	`, secretName, secretPath)
 
 	testStaticSecretResource(t, secretPath, config, configUpdate, configUpdate2)
+}
+
+func TestStaticPasswordResourceRules(t *testing.T) {
+	t.Parallel()
+
+	secretName := "test_password_rules"
+	secretPath := testPath(secretName)
+
+	config := fmt.Sprintf(`
+		resource "akeyless_static_secret" "%v" {
+			path 			= "%v"
+			type 			= "password"
+			username 		= "user"
+			password 		= "abc"
+			input_rule 		= ["name=in1,rule=validate input"]
+			output_rule 	= ["name=out1,rule=mask output"]
+		}
+	`, secretName, secretPath)
+
+	configUpdate := fmt.Sprintf(`
+		resource "akeyless_static_secret" "%v" {
+			path 			= "%v"
+			type 			= "password"
+			username 		= "user"
+			password 		= "abc"
+			input_rule 		= ["name=in1,rule=validate input updated"]
+			output_rule 	= ["name=out1,rule=mask output updated"]
+		}
+	`, secretName, secretPath)
+
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		CheckDestroy:      checkStaticSecretDestroyed,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					checkSecretExistsRemotely(secretPath),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "input_rule.#", "1"),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "input_rule.0", "name=in1,rule=validate input"),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "output_rule.#", "1"),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "output_rule.0", "name=out1,rule=mask output"),
+				),
+			},
+			{
+				Config: configUpdate,
+				Check: resource.ComposeTestCheckFunc(
+					checkSecretExistsRemotely(secretPath),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "input_rule.#", "1"),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "input_rule.0", "name=in1,rule=validate input updated"),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "output_rule.#", "1"),
+					resource.TestCheckResourceAttr("akeyless_static_secret."+secretName, "output_rule.0", "name=out1,rule=mask output updated"),
+				),
+			},
+		},
+	})
 }
 
 func testStaticSecretResource(t *testing.T, secretPath string, configs ...string) {

@@ -21,8 +21,11 @@ HanaDb dynamic secret resource
 
 ### Optional
 
+- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `custom_username_template` (String) Customize how temporary usernames are generated using go template
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
+- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
+- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `hana_dbname` (String) HanaDb Name
 - `hanadb_create_statements` (String) HanaDb Creation statements
 - `hanadb_host` (String) HanaDb Host
@@ -32,7 +35,9 @@ HanaDb dynamic secret resource
 - `hanadb_port` (String) HanaDb Port
 - `hanadb_revocation_statements` (String) HanaDb Revocation statements
 - `hanadb_username` (String) HanaDb Username
+- `input_rule` (List of String) Password input rule definitions
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
+- `output_rule` (List of String) Password output rule definitions
 - `password_length` (String) The length of the password to be generated
 - `producer_encryption_key_name` (String) Dynamic producer encryption key
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))

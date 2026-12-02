@@ -21,12 +21,16 @@ Oracle DB dynamic secret resource
 
 ### Optional
 
+- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `custom_username_template` (String) Customize how temporary usernames are generated using go template
 - `db_server_certificates` (String) (Optional) DB server certificates
 - `db_server_name` (String) (Optional) Server name for certificate verification
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
+- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
+- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `encryption_key_name` (String) Dynamic producer encryption key
+- `input_rule` (List of String) Password input rule definitions
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `oracle_creation_statements` (String) Oracle Creation statements
 - `oracle_host` (String) Oracle Host
@@ -37,6 +41,7 @@ Oracle DB dynamic secret resource
 - `oracle_revocation_statements` (String) Oracle Revocation statements
 - `oracle_service_name` (String) Oracle DB Name
 - `oracle_username` (String) Oracle Username
+- `output_rule` (List of String) Password output rule definitions
 - `password_length` (String) The length of the password to be generated
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `secure_access_certificate_issuer` (String) Path to the SSH Certificate Issuer for your Akeyless Secure Access

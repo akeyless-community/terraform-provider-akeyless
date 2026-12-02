@@ -46,19 +46,24 @@ resource "akeyless_static_secret" "secret" {
 ### Optional
 
 - `accessibility` (String) For personal password manager
+- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `change_event` (String) Trigger an event when a secret value changed [true/false] (Relevant only for Static Secret)
 - `custom_field` (Map of String, Sensitive) Additional custom fields to associate with the item (e.g fieldName1=value1) (relevant only for type 'password')
 - `delete_protection` (String) Protection from accidental deletion of this auth method, [true/false]
 - `description` (String) Description of the object
+- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
+- `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `format` (String) Secret format [text/json/key-value] (relevant only for type 'generic')
 - `host_provider` (String) Host provider type [explicit/target], Default Host provider is explicit, Relevant only for Secure Remote Access
 - `ignore_cache` (String) Retrieve the Secret value without checking the Gateway's cache [true/false]
 - `inject_url` (Set of String) List of URLs associated with the item (relevant only for type 'password')
+- `input_rule` (List of String) Password input rule definitions
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `keep_prev_version` (String) Whether to keep previous version [true/false]. If not set, use default according to account settings
 - `max_versions` (String) Set the maximum number of versions, limited by the account settings defaults
 - `multiline_value` (Boolean) The provided value is a multiline value (separated by '
 ')
+- `output_rule` (List of String) Password output rule definitions
 - `password` (String, Sensitive) Password value (relevant only for type 'password')
 - `password_wo` (String, Sensitive) password (write-only, not stored in state). Requires Terraform 1.11+. Bump password_wo_version to change it.
 - `password_wo_version` (Number) Version trigger for password_wo. Increment to update the value.
