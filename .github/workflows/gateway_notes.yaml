@@ -1,0 +1,45 @@
+name: Release Notes Gateway Line
+
+# Adds the Gateway line to releases that lack it: once when this workflow or its scripts land on master,
+# after every release (in case the line was left out), or on demand, where it defaults to a dry run.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - .github/workflows/gateway_notes.yaml
+      - scripts/gateway-note.mjs
+      - scripts/backfill-gateway-notes.sh
+  workflow_run:
+    workflows: [ Release ]
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only list what would change
+        type: boolean
+        default: true
+
+concurrency:
+  group: gateway-notes
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the script reads go.mod at each release tag
+          persist-credentials: false
+
+      - name: Add the Gateway line to releases that lack it
+        run: bash scripts/backfill-gateway-notes.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
