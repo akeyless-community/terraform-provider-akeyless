@@ -58,3 +58,4 @@ changelog:
 
 release:
   draft: false
+  header: '{{ envOrDefault "GATEWAY_NOTE" "" }}'
