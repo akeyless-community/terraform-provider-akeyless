@@ -39,7 +39,8 @@ export function goSdk(goMod) {
 }
 
 function isoDate(text) {
-  const match = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2})(?:, (\d{4}))?$/.exec(text.trim())
+  // The changelog writes both "Feb 16, 2025" and "Apr 30 2024", so the comma is optional.
+  const match = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2})(?:,? (\d{4}))?$/.exec(text.trim())
   if (!match) return null
   const month = MONTHS.indexOf(match[1])
   if (month < 0) return null
