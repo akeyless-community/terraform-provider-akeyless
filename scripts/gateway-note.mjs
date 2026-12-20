@@ -104,9 +104,9 @@ export function gatewayOn(date, dates) {
   return null
 }
 
-export function note(sdk, gateway) {
-  if (!VERSION.test(sdk ?? '') || !VERSION.test(gateway ?? '')) return ''
-  return `**Gateway:** Built on Go SDK ${sdk}, released with Gateway ${gateway}`
+export function note(provider, gateway) {
+  if (!VERSION.test(provider ?? '') || !VERSION.test(gateway ?? '')) return ''
+  return `Terraform Provider v${provider}, Gateway version ${gateway}`
 }
 
 // A brief network hiccup should not silently drop a release, so retry before giving up.
@@ -123,21 +123,29 @@ async function get(url, attempts = 3) {
   }
 }
 
-function readGoMod(ref) {
-  if (!ref) return readFileSync('go.mod', 'utf8')
+/** A file as it is at a git ref, or in the working directory when no ref is given. */
+function readAt(ref, path) {
+  if (!ref) return readFileSync(path, 'utf8')
   if (ref.startsWith('-')) throw new Error(`Not a git ref: ${ref}`)
-  return execFileSync('git', ['show', `${ref}:go.mod`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  return execFileSync('git', ['show', `${ref}:${path}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+}
+
+/** The provider's own version, from the version file, e.g. '2.3.6'. */
+function providerVersion(ref) {
+  return /v(\d+\.\d+\.\d+)/.exec(readAt(ref, 'version'))?.[1] ?? null
 }
 
 async function main() {
-  const sdk = goSdk(readGoMod(process.argv[2]))
+  const ref = process.argv[2]
+  const provider = providerVersion(ref)
+  const sdk = goSdk(readAt(ref, 'go.mod'))
   if (!sdk) throw new Error('go.mod has no akeyless-go requirement')
   const info = JSON.parse(await get(`${GO_PROXY}${sdk.major}/@v/v${sdk.version}.info`))
   const released = String(info.Time ?? '').slice(0, 10)
   if (!DATE.test(released)) throw new Error(`No release date for Go SDK ${sdk.version}`)
   const gateway = gatewayOn(released, gatewayDates(await get(CHANGELOG_URL)))
   if (!gateway) throw new Error(`No Gateway within ${PAIRING_DAYS} days before ${released}`)
-  process.stdout.write(note(sdk.version, gateway))
+  process.stdout.write(note(provider, gateway))
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
