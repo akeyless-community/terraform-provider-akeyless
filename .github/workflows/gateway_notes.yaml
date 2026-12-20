@@ -9,7 +9,6 @@ on:
     paths:
       - .github/workflows/gateway_notes.yaml
       - scripts/gateway-note.mjs
-      - scripts/backfill-gateway-notes.sh
   workflow_run:
     workflows: [ Release ]
     types:
@@ -39,7 +38,48 @@ jobs:
           persist-credentials: false
 
       - name: Add the Gateway line to releases that lack it
-        run: bash scripts/backfill-gateway-notes.sh
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        with:
+          script: |
+            const { execFileSync } = require('node:child_process')
+            const dryRun = process.env.DRY_RUN !== 'false'
+            const { owner, repo } = context.repo
+
+            const releases = await github.paginate(github.rest.repos.listReleases, { owner, repo, per_page: 100 })
+            for (const release of releases.filter((r) => !r.draft)) {
+              const tag = release.tag_name
+              const body = release.body ?? ''
+              if (body.split('\n').some((line) => line.startsWith('**Gateway:**'))) {
+                core.info(`${tag}: already has a Gateway line`)
+                continue
+              }
+              // The Gateway lookup runs the same tested script as the release workflow. A clean environment
+              // keeps the token out of it, and a failure just means no line for this release.
+              let line = ''
+              try {
+                line = execFileSync('node', ['scripts/gateway-note.mjs', tag], {
+                  env: { PATH: process.env.PATH },
+                  encoding: 'utf8',
+                  stdio: ['ignore', 'pipe', 'ignore'],
+                }).trim()
+              } catch {
+                line = ''
+              }
+              if (!line) {
+                core.info(`${tag}: no Gateway found, left as is`)
+                continue
+              }
+              if (dryRun) {
+                core.info(`${tag}: would add: ${line}`)
+                continue
+              }
+              await github.rest.repos.updateRelease({
+                owner,
+                repo,
+                release_id: release.id,
+                body: `${line}\n\n${body}`,
+              })
+              core.info(`${tag}: added: ${line}`)
+            }
