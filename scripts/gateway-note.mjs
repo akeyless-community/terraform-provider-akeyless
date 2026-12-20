@@ -33,7 +33,8 @@ export function compareVersions(a, b) {
 export function goSdk(goMod) {
   const replaced =
     /^\s*(?:replace\s+)?github\.com\/akeylesslabs\/akeyless-go(?:\/v\d+)?(?:\s+v\S+)?\s+=>\s+github\.com\/akeylesslabs\/akeyless-go(\/v\d+)?\s+v(\d+\.\d+\.\d+)(?:\s|$)/m.exec(goMod)
-  const required = /^\s*(?:require\s+)?github\.com\/akeylesslabs\/akeyless-go(\/v\d+)?\s+v(\d+\.\d+\.\d+)(?:\s|$)/m.exec(goMod)
+  // A replace line also names a version on its left side, so skip lines with "=>".
+  const required = /^(?![^\n]*=>)\s*(?:require\s+)?github\.com\/akeylesslabs\/akeyless-go(\/v\d+)?\s+v(\d+\.\d+\.\d+)(?:\s|$)/m.exec(goMod)
   const match = replaced ?? required
   return match ? { major: match[1] ?? '', version: match[2] } : null
 }
