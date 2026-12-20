@@ -30,6 +30,7 @@ K8S Auth config
 - `k8s_client_key` (String, Sensitive) Content of the k8 client private key (PEM format) in a Base64 format (relevant for "native_k8s" only)
 - `k8s_host` (String) The URL of the kubernetes API server
 - `k8s_issuer` (String) The Kubernetes JWT issuer name. K8SIssuer is the claim that specifies who issued the Kubernetes token
+- `k8s_tls_server_name` (String) The hostname used to verify the Kubernetes API server certificate and sent as TLS SNI, instead of the host in k8s_host. Requires k8s_ca_cert. The certificate must chain to k8s_ca_cert.
 - `rancher_api_key` (String) The api key used to access the TokenReview API to validate other JWTs (relevant for "rancher" only)
 - `rancher_cluster_id` (String) The cluster id as define in rancher (relevant for "rancher" only)
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))

@@ -66,6 +66,11 @@ func resourceK8sAuthConfig() *schema.Resource {
 				Description: "The Kubernetes JWT issuer name. K8SIssuer is the claim that specifies who issued the Kubernetes token",
 				Default:     "kubernetes/serviceaccount",
 			},
+			"k8s_tls_server_name": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "The hostname used to verify the Kubernetes API server certificate and sent as TLS SNI, instead of the host in k8s_host. Requires k8s_ca_cert. The certificate must chain to k8s_ca_cert.",
+			},
 			"disable_issuer_validation": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -128,6 +133,7 @@ func resourceK8sAuthConfigCreate(d *schema.ResourceData, m interface{}) error {
 	k8sCaCert := d.Get("k8s_ca_cert").(string)
 	tokenReviewerJwt := d.Get("token_reviewer_jwt").(string)
 	k8sIssuer := d.Get("k8s_issuer").(string)
+	k8sTlsServerName := d.Get("k8s_tls_server_name").(string)
 	disableIssValidation := d.Get("disable_issuer_validation").(string)
 
 	clusterApiType := d.Get("cluster_api_type").(string)
@@ -149,6 +155,7 @@ func resourceK8sAuthConfigCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.K8sCaCert, k8sCaCert)
 	common.GetAkeylessPtr(&body.TokenReviewerJwt, tokenReviewerJwt)
 	common.GetAkeylessPtr(&body.K8sIssuer, k8sIssuer)
+	common.GetAkeylessPtr(&body.K8sTlsServerName, k8sTlsServerName)
 	common.GetAkeylessPtr(&body.DisableIssuerValidation, disableIssValidation)
 
 	common.GetAkeylessPtr(&body.ClusterApiType, clusterApiType)
@@ -210,6 +217,11 @@ func resourceK8sAuthConfigRead(d *schema.ResourceData, m interface{}) error {
 		if err != nil {
 			return err
 		}
+	}
+	// Always set, so a value cleared outside Terraform shows up as drift.
+	err = d.Set("k8s_tls_server_name", rOut.GetK8sTlsServerName())
+	if err != nil {
+		return err
 	}
 	if rOut.DisableIssValidation != nil {
 		err = d.Set("disable_issuer_validation", strconv.FormatBool(*rOut.DisableIssValidation))
@@ -316,6 +328,7 @@ func resourceK8sAuthConfigUpdate(d *schema.ResourceData, m interface{}) error {
 	k8sCaCert := d.Get("k8s_ca_cert").(string)
 	tokenReviewerJwt := d.Get("token_reviewer_jwt").(string)
 	k8sIssuer := d.Get("k8s_issuer").(string)
+	k8sTlsServerName := d.Get("k8s_tls_server_name").(string)
 	disableIssValidation := d.Get("disable_issuer_validation").(string)
 
 	clusterApiType := d.Get("cluster_api_type").(string)
@@ -337,6 +350,7 @@ func resourceK8sAuthConfigUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.K8sCaCert, k8sCaCert)
 	common.GetAkeylessPtr(&body.TokenReviewerJwt, tokenReviewerJwt)
 	common.GetAkeylessPtr(&body.K8sIssuer, k8sIssuer)
+	common.GetAkeylessPtr(&body.K8sTlsServerName, k8sTlsServerName)
 	common.GetAkeylessPtr(&body.DisableIssuerValidation, disableIssValidation)
 
 	common.GetAkeylessPtr(&body.ClusterApiType, clusterApiType)
