@@ -59,9 +59,12 @@ export function gatewayDates(text) {
   }
   for (const line of text.split('\n')) {
     const trimmed = line.trim()
-    if (VERSION.test(trimmed)) {
+    // Some headers end with a colon ("3.1.0:"). Without this, the version is lost and its
+    // "Date:" line is credited to the version above it.
+    const header = /^(\d+\.\d+\.\d+):?$/.exec(trimmed)
+    if (header) {
       finish()
-      current = { version: trimmed, date: null, items: 0 }
+      current = { version: header[1], date: null, items: 0 }
       continue
     }
     if (!current) continue
