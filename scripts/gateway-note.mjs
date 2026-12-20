@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Prints the release-notes line naming the Gateway that this provider's Go SDK shipped with:
-//   **Gateway:** Built on Go SDK 5.0.38, released with Gateway 5.4.0
+//   Terraform Provider v2.3.3, Gateway version 5.4.0
 // The Go SDK ships within days of each Gateway, so this is a pairing by date, not a tested minimum.
 // Prints nothing when the answer is unknown or a source is unreachable, so a release never fails on it.
 //
