@@ -105,10 +105,18 @@ export function note(sdk, gateway) {
   return `**Gateway:** Built on Go SDK ${sdk}, released with Gateway ${gateway}`
 }
 
-async function get(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' })
-  if (!res.ok) throw new Error(`${url} answered ${res.status}`)
-  return res.text()
+// A brief network hiccup should not silently drop a release, so retry before giving up.
+async function get(url, attempts = 3) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error' })
+      if (!res.ok) throw new Error(`${url} answered ${res.status}`)
+      return await res.text()
+    } catch (error) {
+      if (attempt >= attempts) throw error
+      await new Promise((resolve) => setTimeout(resolve, 2000 * attempt))
+    }
+  }
 }
 
 function readGoMod(ref) {
