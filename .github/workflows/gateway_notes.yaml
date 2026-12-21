@@ -1,0 +1,91 @@
+name: Release Notes Gateway Line
+
+# Adds the Gateway line to published releases that lack it. Runs only by hand, and lists what it
+# would change unless dry_run is turned off.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only list what would change
+        type: boolean
+        default: true
+      tag:
+        description: Only this release, e.g. v2.3.3 (blank for all)
+        type: string
+        default: ''
+
+concurrency:
+  group: gateway-notes
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the script reads go.mod and version at each release tag
+          persist-credentials: false
+
+      - name: Add the Gateway line to releases that lack it
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          ONLY_TAG: ${{ inputs.tag }}
+        with:
+          script: |
+            const { spawnSync } = require('node:child_process')
+            const dryRun = process.env.DRY_RUN !== 'false'
+            const onlyTag = process.env.ONLY_TAG.trim()
+            const { owner, repo } = context.repo
+            const gatewayLine = /^Terraform Provider v\d+\.\d+\.\d+, Gateway version \d+\.\d+\.\d+$/
+
+            // Every edit says whether its release is Latest, so the label stays where it is.
+            const latest = (await github.rest.repos.getLatestRelease({ owner, repo })).data.id
+            const releases = (await github.paginate(github.rest.repos.listReleases, { owner, repo, per_page: 100 }))
+              .filter((r) => !r.draft && (!onlyTag || r.tag_name === onlyTag))
+            if (onlyTag && !releases.length) core.setFailed(`No published release for ${onlyTag}`)
+
+            const rows = []
+            for (const release of releases) {
+              const tag = release.tag_name
+              const body = release.body ?? ''
+              if (body.split(/\r?\n/).some((line) => gatewayLine.test(line.trim()))) {
+                rows.push([tag, 'already has a line', ''])
+                continue
+              }
+              // The same script as the release workflow. A clean environment keeps the token out of it.
+              const run = spawnSync('node', ['scripts/gateway-note.mjs', tag], {
+                env: { PATH: process.env.PATH },
+                encoding: 'utf8',
+              })
+              const line = (run.stdout ?? '').trim()
+              if (!gatewayLine.test(line) || !line.startsWith(`Terraform Provider ${tag},`)) {
+                const why = (run.stderr || run.error?.message || line || 'no output').trim()
+                core.warning(`${tag}: no Gateway line: ${why}`)
+                rows.push([tag, 'left as is', why])
+                continue
+              }
+              if (!dryRun) {
+                await github.rest.repos.updateRelease({
+                  owner,
+                  repo,
+                  release_id: release.id,
+                  body: `${line}\n\n${body}`,
+                  make_latest: release.id === latest ? 'true' : 'false',
+                })
+              }
+              rows.push([tag, dryRun ? 'would add' : 'added', line])
+              core.info(`${tag}: ${dryRun ? 'would add' : 'added'}: ${line}`)
+            }
+
+            await core.summary
+              .addHeading(dryRun ? 'Dry run: nothing was changed' : 'Releases updated', 3)
+              .addTable([
+                [{ data: 'Release', header: true }, { data: 'Result', header: true }, { data: 'Line or reason', header: true }],
+                ...rows,
+              ])
+              .write()
