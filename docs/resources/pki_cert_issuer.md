@@ -45,6 +45,7 @@ PKI Cert Issuer  resource
 - `destination_path` (String) A path in which to save generated certificates
 - `disable_wildcards` (Boolean) If set, generation of wildcard certificates will be disabled.
 - `enable_acme` (Boolean) If set, the cert issuer will support the acme protocol
+- `enable_scep` (Boolean) Enable SCEP enrollment [true/false]. Disabled by default.
 - `expiration_event_in` (Set of String) How many days before the expiration of the certificate would you like to be notified.
 - `gw_cluster_url` (String) The GW cluster URL to issue the certificate from. Required in Public CA mode, to allow CRLs on private CA, or to enable ACME
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
@@ -60,6 +61,10 @@ PKI Cert Issuer  resource
 - `protect_certificates` (Boolean) Whether to protect generated certificates from deletion
 - `province` (String) A comma-separated list of provinces that will be set in the issued certificate
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
+- `scep_azure_target` (String) Existing target for dynamic SCEP. Required when enabling dynamic SCEP at creation.
+- `scep_challenge_type` (String) SCEP challenge type: static or dynamic. Set at issuer creation and cannot be changed later. Defaults to static if SCEP is enabled at creation without a challenge type.
+- `scep_password` (String, Sensitive) Challenge password for static SCEP only. Required when enabling static SCEP. If SCEP stays enabled, omit to keep the current password.
+- `scep_ra_key_name` (String) Name of an existing RSA RA key for dynamic SCEP. If omitted at creation, a new RA key is generated.
 - `scheduled_renew` (Number) Number of days before expiration to renew certificates
 - `server_flag` (Boolean) If set, certificates will be flagged for server auth use
 - `signer_key_name` (String) A key to sign the certificate with, required in Private CA mode
@@ -81,5 +86,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

@@ -37,6 +37,7 @@ Account Settings resource
 - `password_expiration_days` (String) Number of days before password expires
 - `password_expiration_notification_days` (String) Number of days before password expiration to send notification
 - `password_length` (Number) Minimum password length
+- `require_auth_method_owner` (String) Require an owner when creating or updating authentication methods [true/false]
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `use_capital_letters` (String) Require capital letters in passwords [true/false]
 - `use_lower_letters` (String) Require lower-case letters in passwords [true/false]
@@ -57,5 +58,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

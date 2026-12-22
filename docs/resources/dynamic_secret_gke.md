@@ -34,7 +34,8 @@ Google Kubernetes Engine (GKE) dynamic secret resource
 - `gke_service_account_email` (String) GKE service account email
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
-- `secure_access_allow_port_forwading` (Boolean) Enable Port forwarding while using CLI access.
+- `secure_access_allow_port_forwading` (Boolean, Deprecated) Enable Port forwarding while using CLI access.
+- `secure_access_allow_port_forwarding` (Boolean) Enable Port forwarding while using CLI access.
 - `secure_access_bastion_issuer` (String, Deprecated) Path to the SSH Certificate Issuer for your Akeyless Bastion
 - `secure_access_certificate_issuer` (String) Path to the SSH Certificate Issuer for your Akeyless Secure Access
 - `secure_access_cluster_endpoint` (String) The K8s cluster endpoint URL
@@ -60,5 +61,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

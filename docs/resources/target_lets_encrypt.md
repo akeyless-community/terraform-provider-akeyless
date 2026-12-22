@@ -24,7 +24,11 @@ Let's Encrypt Target resource
 
 - `acme_challenge` (String) ACME challenge type. Options: [http/dns]
 - `description` (String) Description of the object
+- `dns_propagation_wait` (String) Fixed wait after TXT publish (e.g. 30s, 2m). If omitted with pre-check on, no extra sleep (polling only). If omitted with dns_skip_precheck, gateway uses 30s. DNS challenge only
+- `dns_resolvers` (List of String) Custom DNS resolvers (ip:port) for DNS-01. If omitted, Lego uses /etc/resolv.conf or Google Public DNS. DNS challenge only
+- `dns_skip_precheck` (Boolean) Skip DNS TXT pre-check before CA validation. If dns_propagation_wait is omitted and this flag is set, gateway waits 30s before CA validation. DNS challenge only
 - `dns_target_creds` (String) Name of existing cloud target for DNS credentials. Required when acme-challenge=dns. Supported: AWS, Azure, GCP, Cloudflare targets
+- `dns_timeout` (String) Per-query DNS lookup timeout during pre-check (e.g. 10s), not total poll time. If omitted with pre-check on, Lego library default applies (10s per query on Linux). Ignored when dns_skip_precheck is set. DNS challenge only
 - `dns_zone` (String) Cloudflare DNS zone identifier. Required when dns-target-creds points to Cloudflare target
 - `gcp_project` (String) GCP Cloud DNS: Project ID. Optional - can be derived from service account
 - `hosted_zone` (String) AWS Route53 hosted zone ID. Required when dns-target-creds points to AWS target
@@ -50,5 +54,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

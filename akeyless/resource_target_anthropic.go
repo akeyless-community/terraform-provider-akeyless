@@ -34,6 +34,51 @@ func resourceAnthropicTarget() *schema.Resource {
 				Sensitive:   true,
 				Description: "API key for Anthropic",
 			},
+			"compliance_key": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Sensitive:   true,
+				Description: "Optional Compliance key for ISI scanning, next to the API key or the Gateway cloud identity",
+			},
+			"use_gw_cloud_identity": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Use the Gateway's cloud identity (Anthropic Workload Identity Federation) instead of an API key",
+			},
+			"wif_organization_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Anthropic organization ID (UUID), required with use-gw-cloud-identity",
+			},
+			"wif_service_account_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Claude service account ID (svac_...), required with use-gw-cloud-identity",
+			},
+			"wif_federation_rule_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Federation rule ID (fdrl_...), required with use-gw-cloud-identity",
+			},
+			"wif_workspace_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Workspace ID (wrkspc_...), needed only when the federation rule covers more than one workspace",
+			},
+			"wif_identity_token_source": {
+				Type:     schema.TypeString,
+				Optional: true,
+				// the server stores "file" when the source is omitted with use-gw-cloud-identity
+				DiffSuppressFunc: func(_, old, new string, d *schema.ResourceData) bool {
+					return old == new || (old == "file" && new == "" && d.Get("use_gw_cloud_identity").(bool))
+				},
+				Description: "Where the Gateway reads its identity token: file (default), kubernetes, gcp, aws or azure",
+			},
+			"wif_azure_audience": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Identifier URI (api://<app-id>) of the Entra app registration for the Claude API audience, required with the azure source",
+			},
 			"anthropic_url": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -79,6 +124,14 @@ func resourceAnthropicTargetCreate(d *schema.ResourceData, m interface{}) error 
 	name := d.Get("name").(string)
 	apiKey := d.Get("api_key").(string)
 	anthropicUrl := d.Get("anthropic_url").(string)
+	complianceKey := d.Get("compliance_key").(string)
+	useGwCloudIdentity := d.Get("use_gw_cloud_identity").(bool)
+	wifOrganizationId := d.Get("wif_organization_id").(string)
+	wifServiceAccountId := d.Get("wif_service_account_id").(string)
+	wifFederationRuleId := d.Get("wif_federation_rule_id").(string)
+	wifWorkspaceId := d.Get("wif_workspace_id").(string)
+	wifIdentityTokenSource := d.Get("wif_identity_token_source").(string)
+	wifAzureAudience := d.Get("wif_azure_audience").(string)
 	description := d.Get("description").(string)
 	key := d.Get("key").(string)
 	maxVersions := d.Get("max_versions").(string)
@@ -90,6 +143,14 @@ func resourceAnthropicTargetCreate(d *schema.ResourceData, m interface{}) error 
 	}
 	common.GetAkeylessPtr(&body.ApiKey, apiKey)
 	common.GetAkeylessPtr(&body.AnthropicUrl, anthropicUrl)
+	common.GetAkeylessPtr(&body.ComplianceKey, complianceKey)
+	common.GetAkeylessPtr(&body.UseGwCloudIdentity, useGwCloudIdentity)
+	common.GetAkeylessPtr(&body.WifOrganizationId, wifOrganizationId)
+	common.GetAkeylessPtr(&body.WifServiceAccountId, wifServiceAccountId)
+	common.GetAkeylessPtr(&body.WifFederationRuleId, wifFederationRuleId)
+	common.GetAkeylessPtr(&body.WifWorkspaceId, wifWorkspaceId)
+	common.GetAkeylessPtr(&body.WifIdentityTokenSource, wifIdentityTokenSource)
+	common.GetAkeylessPtr(&body.WifAzureAudience, wifAzureAudience)
 	common.GetAkeylessPtr(&body.Description, description)
 	common.GetAkeylessPtr(&body.Key, key)
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
@@ -128,6 +189,46 @@ func resourceAnthropicTargetRead(d *schema.ResourceData, m interface{}) error {
 				return err
 			}
 		}
+		if rOut.Value.AnthropicTargetDetails.ComplianceKey != nil {
+			if err = d.Set("compliance_key", *rOut.Value.AnthropicTargetDetails.ComplianceKey); err != nil {
+				return err
+			}
+		}
+		if rOut.Value.AnthropicTargetDetails.UseGwCloudIdentity != nil {
+			if err = d.Set("use_gw_cloud_identity", *rOut.Value.AnthropicTargetDetails.UseGwCloudIdentity); err != nil {
+				return err
+			}
+		}
+		if rOut.Value.AnthropicTargetDetails.WifOrganizationId != nil {
+			if err = d.Set("wif_organization_id", *rOut.Value.AnthropicTargetDetails.WifOrganizationId); err != nil {
+				return err
+			}
+		}
+		if rOut.Value.AnthropicTargetDetails.WifServiceAccountId != nil {
+			if err = d.Set("wif_service_account_id", *rOut.Value.AnthropicTargetDetails.WifServiceAccountId); err != nil {
+				return err
+			}
+		}
+		if rOut.Value.AnthropicTargetDetails.WifFederationRuleId != nil {
+			if err = d.Set("wif_federation_rule_id", *rOut.Value.AnthropicTargetDetails.WifFederationRuleId); err != nil {
+				return err
+			}
+		}
+		if rOut.Value.AnthropicTargetDetails.WifWorkspaceId != nil {
+			if err = d.Set("wif_workspace_id", *rOut.Value.AnthropicTargetDetails.WifWorkspaceId); err != nil {
+				return err
+			}
+		}
+		if rOut.Value.AnthropicTargetDetails.WifIdentityTokenSource != nil {
+			if err = d.Set("wif_identity_token_source", *rOut.Value.AnthropicTargetDetails.WifIdentityTokenSource); err != nil {
+				return err
+			}
+		}
+		if rOut.Value.AnthropicTargetDetails.WifAzureAudience != nil {
+			if err = d.Set("wif_azure_audience", *rOut.Value.AnthropicTargetDetails.WifAzureAudience); err != nil {
+				return err
+			}
+		}
 	}
 	if rOut.Target != nil {
 		if rOut.Target.Comment != nil {
@@ -160,6 +261,14 @@ func resourceAnthropicTargetUpdate(d *schema.ResourceData, m interface{}) error 
 	name := d.Get("name").(string)
 	apiKey := d.Get("api_key").(string)
 	anthropicUrl := d.Get("anthropic_url").(string)
+	complianceKey := d.Get("compliance_key").(string)
+	useGwCloudIdentity := d.Get("use_gw_cloud_identity").(bool)
+	wifOrganizationId := d.Get("wif_organization_id").(string)
+	wifServiceAccountId := d.Get("wif_service_account_id").(string)
+	wifFederationRuleId := d.Get("wif_federation_rule_id").(string)
+	wifWorkspaceId := d.Get("wif_workspace_id").(string)
+	wifIdentityTokenSource := d.Get("wif_identity_token_source").(string)
+	wifAzureAudience := d.Get("wif_azure_audience").(string)
 	description := d.Get("description").(string)
 	key := d.Get("key").(string)
 	maxVersions := d.Get("max_versions").(string)
@@ -169,6 +278,14 @@ func resourceAnthropicTargetUpdate(d *schema.ResourceData, m interface{}) error 
 	body := akeyless_api.TargetUpdateAnthropic{Name: name, Token: &token}
 	common.GetAkeylessPtr(&body.ApiKey, apiKey)
 	common.GetAkeylessPtr(&body.AnthropicUrl, anthropicUrl)
+	common.GetAkeylessPtr(&body.ComplianceKey, complianceKey)
+	common.GetAkeylessPtr(&body.UseGwCloudIdentity, useGwCloudIdentity)
+	common.GetAkeylessPtr(&body.WifOrganizationId, wifOrganizationId)
+	common.GetAkeylessPtr(&body.WifServiceAccountId, wifServiceAccountId)
+	common.GetAkeylessPtr(&body.WifFederationRuleId, wifFederationRuleId)
+	common.GetAkeylessPtr(&body.WifWorkspaceId, wifWorkspaceId)
+	common.GetAkeylessPtr(&body.WifIdentityTokenSource, wifIdentityTokenSource)
+	common.GetAkeylessPtr(&body.WifAzureAudience, wifAzureAudience)
 	common.GetAkeylessPtr(&body.Description, description)
 	common.GetAkeylessPtr(&body.Key, key)
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)

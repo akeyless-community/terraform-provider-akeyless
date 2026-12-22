@@ -20,6 +20,7 @@ func resourceRotatedSecretCustom() *schema.Resource {
 			State: resourceRotatedSecretCustomImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"ara_enabled": {
 				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
 			},
@@ -357,6 +358,7 @@ func resourceRotatedSecretCustomCreate(d *schema.ResourceData, m interface{}) er
 			common.GetAkeylessPtr(&body.SecureAccessEnforceHostsRestriction, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.RotatedSecretCreateCustom(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create rotated secret", resp, err)
@@ -615,6 +617,7 @@ func resourceRotatedSecretCustomUpdate(d *schema.ResourceData, m interface{}) er
 			common.GetAkeylessPtr(&body.SecureAccessEnforceHostsRestriction, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.RotatedSecretUpdateCustom(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update rotated secret", resp, err)

@@ -24,6 +24,7 @@ Azure Target resource
 - `client_id` (String) Azure client/application id
 - `client_secret` (String) Azure client secret
 - `connection_type` (String) Type of connection [credentials/cloud-identity]
+- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields
 - `description` (String) Description of the object
 - `keep_prev_version` (String) Whether to keep previous version [true/false]. If not set, use default according to account settings
 - `key` (String) Key name. The key is used to encrypt the target secret value. If the key name is not specified, the account default protection key is used
@@ -49,5 +50,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

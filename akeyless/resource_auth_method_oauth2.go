@@ -22,6 +22,7 @@ func resourceAuthMethodOauth2() *schema.Resource {
 			State: resourceAuthMethodOauth2Import,
 		},
 		Schema: map[string]*schema.Schema{
+			"owner": common.AuthMethodOwnerSchema(),
 			"name": {
 				Type:             schema.TypeString,
 				Required:         true,
@@ -217,6 +218,7 @@ func resourceAuthMethodOauth2Create(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.ProductType, productType)
 	common.GetAkeylessPtr(&body.SubclaimsDelimiters, subclaimsDelimiters)
 
+	body.Owner = common.AuthMethodOwnerForCreate(d)
 	rOut, resp, err := client.AuthMethodCreateOauth2(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create Auth Method", resp, err)
@@ -251,6 +253,9 @@ func resourceAuthMethodOauth2Read(d *schema.ResourceData, m interface{}) error {
 	rOut, res, err := client.AuthMethodGet(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "can't get value", res, err)
+	}
+	if err := d.Set("owner", rOut.GetOwner()); err != nil {
+		return err
 	}
 	if rOut.AuthMethodAccessId != nil {
 		err = d.Set("access_id", *rOut.AuthMethodAccessId)
@@ -481,6 +486,7 @@ func resourceAuthMethodOauth2Update(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.ProductType, productType)
 	common.GetAkeylessPtr(&body.SubclaimsDelimiters, subclaimsDelimiters)
 
+	body.Owner = common.AuthMethodOwnerForUpdate(d)
 	_, resp, err := client.AuthMethodUpdateOauth2(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update auth method", resp, err)

@@ -20,6 +20,7 @@ func resourceHashiVaultTarget() *schema.Resource {
 			State: resourceHashiVaultTargetImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -94,6 +95,7 @@ func resourceHashiVaultTargetCreate(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.Description, description)
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.CreateHashiVaultTarget(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("failed to create target", resp, err)
@@ -200,6 +202,7 @@ func resourceHashiVaultTargetUpdate(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 	common.GetAkeylessPtr(&body.KeepPrevVersion, keepPrevVersion)
 
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.UpdateHashiVaultTarget(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("failed to update target", resp, err)

@@ -21,6 +21,7 @@ func resourceRotatedSecretGcp() *schema.Resource {
 			State: resourceRotatedSecretGcpImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -252,6 +253,7 @@ func resourceRotatedSecretGcpCreate(d *schema.ResourceData, m interface{}) error
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.RotatedSecretCreateGcp(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create rotated secret", resp, err)
@@ -510,6 +512,7 @@ func resourceRotatedSecretGcpUpdate(d *schema.ResourceData, m interface{}) error
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err = client.RotatedSecretUpdateGcp(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update rotated secret", resp, err)

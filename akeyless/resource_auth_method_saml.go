@@ -20,7 +20,8 @@ func resourceAuthMethodSaml() *schema.Resource {
 		Importer: &schema.ResourceImporter{
 			State: resourceAuthMethodSamlImport,
 		},
-		Schema: map[string]*schema.Schema{
+		Schema: withScim(map[string]*schema.Schema{
+			"owner": common.AuthMethodOwnerSchema(),
 			"name": {
 				Type:             schema.TypeString,
 				Required:         true,
@@ -129,7 +130,7 @@ func resourceAuthMethodSaml() *schema.Resource {
 				Computed:    true,
 				Description: "Auth Method access ID",
 			},
-		},
+		}),
 	}
 }
 
@@ -188,6 +189,10 @@ func resourceAuthMethodSamlCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.SubclaimsDelimiters, subclaimsDelimiters)
 	common.GetAkeylessPtr(&body.UseDedicatedSamlUrls, useDedicatedSamlUrls)
 
+	body.Owner = common.AuthMethodOwnerForCreate(d)
+	scim := common.GetScimParams(d)
+	body.ScimEnabled, body.ScimEndpoint = scim.Enabled, scim.Endpoint
+	body.ScimGatewayUrl, body.ScimBearerAccessId = scim.GatewayUrl, scim.BearerAccessId
 	rOut, resp, err := client.AuthMethodCreateSAML(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create Auth Method", resp, err)
@@ -222,6 +227,14 @@ func resourceAuthMethodSamlRead(d *schema.ResourceData, m interface{}) error {
 	rOut, res, err := client.AuthMethodGet(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "can't get value", res, err)
+	}
+	if rOut.AccessInfo != nil {
+		if err := common.SetScim(d, rOut.AccessInfo.Scim); err != nil {
+			return err
+		}
+	}
+	if err := d.Set("owner", rOut.GetOwner()); err != nil {
+		return err
 	}
 	if rOut.AuthMethodAccessId != nil {
 		err = d.Set("access_id", *rOut.AuthMethodAccessId)
@@ -414,6 +427,10 @@ func resourceAuthMethodSamlUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.SubclaimsDelimiters, subclaimsDelimiters)
 	common.GetAkeylessPtr(&body.UseDedicatedSamlUrls, useDedicatedSamlUrls)
 
+	body.Owner = common.AuthMethodOwnerForUpdate(d)
+	scim := common.GetScimParams(d)
+	body.ScimEnabled, body.ScimEndpoint = scim.Enabled, scim.Endpoint
+	body.ScimGatewayUrl, body.ScimBearerAccessId = scim.GatewayUrl, scim.BearerAccessId
 	_, resp, err := client.AuthMethodUpdateSAML(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update auth method", resp, err)

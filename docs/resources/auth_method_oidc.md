@@ -37,10 +37,15 @@ OIDC Auth Method Resource
 - `gw_bound_ips` (Set of String) A CIDR whitelist with the GW IPs that the access is restricted to
 - `issuer` (String) Issuer URL
 - `jwt_ttl` (Number) Jwt TTL
+- `owner` (String) Auth Method owner (free text, up to 255 characters)
 - `product_type` (Set of String) Choose the relevant product type for the auth method [sm, sra, pm, dp, ca]
 - `required_scopes` (Set of String) RequiredScopes is a list of required scopes that the oidc method will request from the oidc provider and the user must approve
 - `required_scopes_prefix` (String) RequiredScopesPrefix is a a prefix to add to all required-scopes when requesting them from the oidc server (for example, azures' Application ID URI)
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
+- `scim_bearer_access_id` (String) Access ID of the API Key auth method the IdP uses as the SCIM bearer
+- `scim_enabled` (String) Enable SCIM provisioning for this auth method [true/false]
+- `scim_endpoint` (String) Where the IdP reaches the SCIM endpoint [public/private]. public is served by Akeyless, private by your own Akeyless Gateway
+- `scim_gateway_url` (String) URL of the Akeyless Gateway that serves the SCIM endpoint to the IdP, for example https://gateway.example.com:8000. Required for the private endpoint
 - `subclaims_delimiters` (Set of String) A list of additional sub claims delimiters (relevant only for SAML, OIDC, OAuth2/JWT)
 
 ### Read-Only
@@ -58,5 +63,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

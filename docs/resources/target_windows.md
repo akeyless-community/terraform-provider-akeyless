@@ -26,6 +26,7 @@ windows Target resource
 
 - `certificate` (String, Sensitive) SSL CA certificate in base64 encoding generated from a trusted Certificate Authority (CA)
 - `connection_type` (String) Type of connection to Windows Server [credentials/parent-target]
+- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields
 - `description` (String) Description of the object
 - `domain` (String) User domain name
 - `keep_prev_version` (String) Whether to keep previous version [true/false]. If not set, use default according to account settings
@@ -50,5 +51,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

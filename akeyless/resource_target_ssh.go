@@ -20,6 +20,7 @@ func resourceSSHTarget() *schema.Resource {
 			State: resourceSSHTargetImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -119,6 +120,7 @@ func resourceSSHTargetCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.Key, key)
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.TargetCreateSsh(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create Target", resp, err)
@@ -235,6 +237,7 @@ func resourceSSHTargetUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 	common.GetAkeylessPtr(&body.KeepPrevVersion, keepPrevVersion)
 
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.TargetUpdateSsh(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update target", resp, err)

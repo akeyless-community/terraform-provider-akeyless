@@ -181,6 +181,27 @@ func resourceDbTarget() *schema.Resource {
 				Optional:    true,
 				Description: "Oracle wallet sso file data in base64",
 			},
+			"oracle_standby_host": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Standby DB host. Setting it turns on Primary + Standby mode. On update, the standby flags replace the stored standby. Removing it returns the target to Single Host mode",
+			},
+			"oracle_standby_port": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Standby DB port (default: the primary port). Requires oracle_standby_host",
+			},
+			"oracle_standby_service": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Standby service name (default: oracle_service_name). Requires oracle_standby_host",
+			},
+			"oracle_failover_timeout": {
+				Type:        schema.TypeInt,
+				Optional:    true,
+				Computed:    true,
+				Description: "Connection timeout per host in seconds, 1-60 (default 3). Requires oracle_standby_host",
+			},
 			"azure_client_id": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -268,6 +289,10 @@ func resourceDbTargetCreate(d *schema.ResourceData, m interface{}) error {
 	oracleWalletLoginType := d.Get("oracle_wallet_login_type").(string)
 	oracleWalletP12FileData := d.Get("oracle_wallet_p12_file_data").(string)
 	oracleWalletSsoFileData := d.Get("oracle_wallet_sso_file_data").(string)
+	oracleStandbyHost := d.Get("oracle_standby_host").(string)
+	oracleStandbyPort := d.Get("oracle_standby_port").(string)
+	oracleStandbyService := d.Get("oracle_standby_service").(string)
+	oracleFailoverTimeout := d.Get("oracle_failover_timeout").(int)
 	azureClientId := d.Get("azure_client_id").(string)
 	azureClientSecret := d.Get("azure_client_secret").(string)
 	azureTenantId := d.Get("azure_tenant_id").(string)
@@ -311,6 +336,12 @@ func resourceDbTargetCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.OracleWalletLoginType, oracleWalletLoginType)
 	common.GetAkeylessPtr(&body.OracleWalletP12FileData, oracleWalletP12FileData)
 	common.GetAkeylessPtr(&body.OracleWalletSsoFileData, oracleWalletSsoFileData)
+	common.GetAkeylessPtr(&body.OracleStandbyHost, oracleStandbyHost)
+	common.GetAkeylessPtr(&body.OracleStandbyPort, oracleStandbyPort)
+	common.GetAkeylessPtr(&body.OracleStandbyService, oracleStandbyService)
+	if oracleStandbyHost != "" && oracleFailoverTimeout > 0 {
+		common.GetAkeylessPtr(&body.OracleFailoverTimeout, oracleFailoverTimeout)
+	}
 	common.GetAkeylessPtr(&body.AzureClientId, azureClientId)
 	common.GetAkeylessPtr(&body.AzureClientSecret, azureClientSecret)
 	common.GetAkeylessPtr(&body.AzureTenantId, azureTenantId)
@@ -525,6 +556,27 @@ func resourceDbTargetRead(d *schema.ResourceData, m interface{}) error {
 			}
 		}
 	}
+	if targetType == "oracle" {
+		standby := rOut.Value.DbTargetDetails.GetOracleStandbyDetails()
+		err := d.Set("oracle_standby_host", standby.GetHost())
+		if err != nil {
+			return err
+		}
+		err = d.Set("oracle_standby_port", standby.GetPort())
+		if err != nil {
+			return err
+		}
+		err = d.Set("oracle_standby_service", standby.GetServiceName())
+		if err != nil {
+			return err
+		}
+		if standby.FailoverTimeout != nil {
+			err = d.Set("oracle_failover_timeout", int(*standby.FailoverTimeout))
+			if err != nil {
+				return err
+			}
+		}
+	}
 	if rOut.Target.ParentTargetName != nil {
 		err := d.Set("parent_target_name", *rOut.Target.ParentTargetName)
 		if err != nil {
@@ -625,6 +677,10 @@ func resourceDbTargetUpdate(d *schema.ResourceData, m interface{}) error {
 	oracleWalletLoginType := d.Get("oracle_wallet_login_type").(string)
 	oracleWalletP12FileData := d.Get("oracle_wallet_p12_file_data").(string)
 	oracleWalletSsoFileData := d.Get("oracle_wallet_sso_file_data").(string)
+	oracleStandbyHost := d.Get("oracle_standby_host").(string)
+	oracleStandbyPort := d.Get("oracle_standby_port").(string)
+	oracleStandbyService := d.Get("oracle_standby_service").(string)
+	oracleFailoverTimeout := d.Get("oracle_failover_timeout").(int)
 	azureClientId := d.Get("azure_client_id").(string)
 	azureClientSecret := d.Get("azure_client_secret").(string)
 	azureTenantId := d.Get("azure_tenant_id").(string)
@@ -668,6 +724,16 @@ func resourceDbTargetUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.OracleWalletLoginType, oracleWalletLoginType)
 	common.GetAkeylessPtr(&body.OracleWalletP12FileData, oracleWalletP12FileData)
 	common.GetAkeylessPtr(&body.OracleWalletSsoFileData, oracleWalletSsoFileData)
+	common.GetAkeylessPtr(&body.OracleStandbyHost, oracleStandbyHost)
+	common.GetAkeylessPtr(&body.OracleStandbyPort, oracleStandbyPort)
+	common.GetAkeylessPtr(&body.OracleStandbyService, oracleStandbyService)
+	if oracleStandbyHost != "" && oracleFailoverTimeout > 0 {
+		common.GetAkeylessPtr(&body.OracleFailoverTimeout, oracleFailoverTimeout)
+	}
+	// omitting the standby keeps the stored one, so removing oracle_standby_host must be sent explicitly
+	if oldHost, _ := d.GetChange("oracle_standby_host"); oracleStandbyHost == "" && oldHost.(string) != "" {
+		common.GetAkeylessPtr(&body.OracleStandbyRemove, true)
+	}
 	common.GetAkeylessPtr(&body.AzureClientId, azureClientId)
 	common.GetAkeylessPtr(&body.AzureClientSecret, azureClientSecret)
 	common.GetAkeylessPtr(&body.AzureTenantId, azureTenantId)

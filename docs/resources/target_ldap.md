@@ -24,6 +24,7 @@ LDAP Target resource
 
 ### Optional
 
+- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields
 - `description` (String) Description of the object
 - `keep_prev_version` (String) Whether to keep previous version [true/false]. If not set, use default according to account settings
 - `key` (String) The name of a key that used to encrypt the target secret value (if empty, the account default protectionKey key will be used)
@@ -32,6 +33,7 @@ LDAP Target resource
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `server_type` (String) Set Ldap server type, Options:[OpenLDAP, ActiveDirectory]. Default is OpenLDAP
 - `token_expiration` (String) Token expiration
+- `username` (String) Username returned for Rotated Secrets. Use the format required by your application, such as sAMAccountName, with or without the domain.
 
 ### Read-Only
 
@@ -47,5 +49,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

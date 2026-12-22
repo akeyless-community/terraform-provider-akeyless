@@ -144,6 +144,12 @@ func GetAkeylessPtr(ptr any, val any) {
 			*a = v
 			return
 		}
+	case *akeyless_api.NullableBool:
+		// SDK v5.0.47 turned some *bool request fields into NullableBool; set them like **bool.
+		if v, ok := val.(bool); ok {
+			ptr.(*akeyless_api.NullableBool).Set(akeyless_api.PtrBool(v))
+			return
+		}
 	case **int64:
 		if v, ok := val.(int); ok {
 			a := ptr.(**int64)
@@ -236,10 +242,10 @@ func GetAkeylessPtr(ptr any, val any) {
 
 func GetTargetName(itemTargetsAssoc []akeyless_api.ItemTargetAssociation) string {
 
-	if len(itemTargetsAssoc) == 0 {
+	targets := withoutKeyProvisioning(itemTargetsAssoc)
+	if len(targets) == 0 {
 		return ""
 	}
-	targets := itemTargetsAssoc
 
 	if len(targets) == 1 {
 		if targets[0].TargetName == nil {
@@ -258,10 +264,23 @@ func GetTargetName(itemTargetsAssoc []akeyless_api.ItemTargetAssociation) string
 
 func GetTargetType(itemTargetsAssoc []akeyless_api.ItemTargetAssociation) string {
 
-	if len(itemTargetsAssoc) == 0 {
+	targets := withoutKeyProvisioning(itemTargetsAssoc)
+	if len(targets) == 0 {
 		return ""
 	}
-	return itemTargetsAssoc[0].GetTargetType()
+	return targets[0].GetTargetType()
+}
+
+// withoutKeyProvisioning drops the SSH key provisioning associations of a rotated secret.
+// They are managed by akeyless_rotated_secret_provision, not by the item's target_name.
+func withoutKeyProvisioning(assocs []akeyless_api.ItemTargetAssociation) []akeyless_api.ItemTargetAssociation {
+	out := make([]akeyless_api.ItemTargetAssociation, 0, len(assocs))
+	for _, a := range assocs {
+		if a.GetAttributes()["ssh_key_provisioning"] != "true" {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func GetRotatorUscSync(associatedItems []akeyless_api.ItemUSCSyncAssociation, uscName, remoteSecretName string) (*akeyless_api.UscSyncInfo, bool) {
@@ -560,8 +579,7 @@ func GetSra(d *schema.ResourceData, sra *akeyless_api.SecureRemoteAccess, itemTy
 		}
 	}
 	if s, ok := sra.GetAllowPortForwardingOk(); ok && *s {
-		err = d.Set("secure_access_allow_port_forwading", s)
-		if err != nil {
+		if err := setPortForwarding(d, *s); err != nil {
 			return err
 		}
 	}
@@ -1031,4 +1049,30 @@ func GetItemNameByID(client akeyless_api.V2ApiService, token string, itemID int6
 		return *rOut.ItemName, nil
 	}
 	return "", nil
+}
+
+// PortForwardingFromConfig returns the port forwarding flag from either spelling:
+// secure_access_allow_port_forwarding, or the deprecated secure_access_allow_port_forwading.
+func PortForwardingFromConfig(d *schema.ResourceData) bool {
+	newSet, _ := d.Get("secure_access_allow_port_forwarding").(bool)
+	oldSet, _ := d.Get("secure_access_allow_port_forwading").(bool)
+	return newSet || oldSet
+}
+
+// setPortForwarding stores the port forwarding flag in the spelling the configuration uses.
+// With neither set (e.g. on import) both get it.
+func setPortForwarding(d *schema.ResourceData, v bool) error {
+	newSet, _ := d.Get("secure_access_allow_port_forwarding").(bool)
+	oldSet, _ := d.Get("secure_access_allow_port_forwading").(bool)
+	if newSet || !oldSet {
+		if err := d.Set("secure_access_allow_port_forwarding", v); err != nil {
+			return err
+		}
+	}
+	if oldSet || !newSet {
+		if err := d.Set("secure_access_allow_port_forwading", v); err != nil {
+			return err
+		}
+	}
+	return nil
 }
