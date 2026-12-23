@@ -194,8 +194,8 @@ func TestGatewayUpdateRemoteAccess(t *testing.T) {
 			capture_output         = "false"
 			mask_secrets           = "false"
 			mask_patterns          = ["token=[a-z0-9]+", "pass=[a-z0-9]+"]
-			allowed_access_ids     = ["p-allowed1", "p-allowed2"]
-			blocked_access_ids     = ["p-blocked1"]
+			allowed_access_ids     = ["p-allowed1test", "p-allowed2test"]
+			blocked_access_ids     = ["p-blocked1test"]
 		}
 	`, name)
 
