@@ -8,6 +8,8 @@ on:
 jobs:
   goreleaser:
     runs-on: ubuntu-22.04
+    outputs:
+      gateway_note: ${{ steps.gateway_note.outputs.value }}
     steps:
       - name: Checkout 
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,7 +29,19 @@ jobs:
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
 
       - name: Find the paired Gateway
-        run: echo "GATEWAY_NOTE=$(node scripts/gateway-note.mjs)" >> "$GITHUB_ENV"
+        id: gateway_note
+        run: |
+          NOTE="$(node scripts/gateway-note.mjs)"
+          {
+            echo "GATEWAY_NOTE<<EOF"
+            echo "$NOTE"
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+          {
+            echo "value<<EOF"
+            echo "$NOTE"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
@@ -48,4 +62,104 @@ jobs:
           SLACK_TITLE: 'Release Akeyless Terraform provider Failed! :bell:'
           SLACK_WEBHOOK: ${{ secrets.SLACK_OPERATIONS_WEBHOOK }}
           SLACK_FOOTER: Akeyless.io Release CDKTF-Akeyless Pipeline
+
+  publish-catalog:
+    name: Publish Artifact Catalog
+    needs: [goreleaser]
+    if: needs.goreleaser.result == 'success' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build catalog release payload
+        env:
+          TAG: ${{ github.ref_name }}
+          GATEWAY_NOTE: ${{ needs.goreleaser.outputs.gateway_note }}
+        run: |
+          node - <<'EOF'
+          const fs = require('node:fs');
+
+          const tag = process.env.TAG;
+          const version = tag.replace(/^v/, '');
+          const base = `https://github.com/akeyless-community/terraform-provider-akeyless/releases/download/${tag}`;
+
+          const gwMatch = /Gateway version (\d+\.\d+\.\d+)/.exec(process.env.GATEWAY_NOTE || '');
+          const goMod = fs.existsSync('go.mod') ? fs.readFileSync('go.mod', 'utf8') : '';
+          const sdkMatch = /github\.com\/akeylesslabs\/akeyless-go(?:\/v\d+)?\s+v(\d+\.\d+\.\d+)/.exec(goMod);
+          const gateway = gwMatch
+            ? {
+                version: gwMatch[1],
+                ...(sdkMatch ? { basis: `Built on Go SDK ${sdkMatch[1]}` } : {}),
+              }
+            : undefined;
+
+          const pkg = (file, label) => ({ file, label, href: `${base}/${file}`, size: null });
+          const release = {
+            version,
+            date: new Date().toISOString().slice(0, 10),
+            summary: `Version ${version}`,
+            changes: [],
+            ...(gateway ? { gateway } : {}),
+            packages: {
+              terraform: [
+                {
+                  file: 'registry.terraform.io',
+                  label: 'Get it from the Terraform Registry',
+                  href: `https://registry.terraform.io/providers/akeyless-community/akeyless/${version}`,
+                  size: null,
+                  external: true,
+                },
+                {
+                  file: 'github.com',
+                  label: 'Release notes',
+                  href: `https://github.com/akeyless-community/terraform-provider-akeyless/releases/tag/${tag}`,
+                  size: null,
+                  external: true,
+                },
+              ],
+              linux: [
+                pkg(`terraform-provider-akeyless_${version}_linux_amd64.zip`, 'Intel or AMD (x64)'),
+                pkg(`terraform-provider-akeyless_${version}_linux_arm64.zip`, 'ARM (arm64)'),
+              ],
+              macos: [
+                pkg(`terraform-provider-akeyless_${version}_darwin_arm64.zip`, 'Apple silicon'),
+                pkg(`terraform-provider-akeyless_${version}_darwin_amd64.zip`, 'Intel'),
+              ],
+              windows: [
+                pkg(`terraform-provider-akeyless_${version}_windows_amd64.zip`, 'Intel or AMD (x64)'),
+                pkg(`terraform-provider-akeyless_${version}_windows_arm64.zip`, 'ARM (arm64)'),
+              ],
+              verify: [
+                pkg(`terraform-provider-akeyless_${version}_SHA256SUMS`, 'SHA256SUMS'),
+                pkg(`terraform-provider-akeyless_${version}_SHA256SUMS.sig`, 'Signature'),
+              ],
+            },
+          };
+
+          fs.writeFileSync('release.json', `${JSON.stringify(release, null, 2)}\n`);
+          EOF
+
+      - name: Publish catalog entry (staging)
+        uses: akeylesslabs/publish-artifact-catalog-action@0eccb344770f50694749c0dd5c69dbf79e93c198 # v1.0.0
+        with:
+          bucket: ${{ secrets.ARTIFACT_CATALOG_STAGING_BUCKET }}
+          service_id: terraform
+          workload_identity_provider: ${{ secrets.ARTIFACT_CATALOG_WIF_PROVIDER }}
+          service_account: ${{ secrets.ARTIFACT_CATALOG_STAGING_SA }}
+          release_file: release.json
+
+      - name: Publish catalog entry (production)
+        uses: akeylesslabs/publish-artifact-catalog-action@0eccb344770f50694749c0dd5c69dbf79e93c198 # v1.0.0
+        with:
+          bucket: ${{ secrets.ARTIFACT_CATALOG_PRODUCTION_BUCKET }}
+          service_id: terraform
+          workload_identity_provider: ${{ secrets.ARTIFACT_CATALOG_WIF_PROVIDER }}
+          service_account: ${{ secrets.ARTIFACT_CATALOG_PRODUCTION_SA }}
+          release_file: release.json
 
