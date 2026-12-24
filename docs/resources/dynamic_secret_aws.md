@@ -22,7 +22,7 @@ AWS dynamic secret resource
 ### Optional
 
 - `access_mode` (String) The types of credentials to retrieve from AWS. Options:[iam_user,assume_role]
-- `admin_rotation_interval_days` (Number) Admin credentials rotation interval (days)
+- `admin_rotation_interval_days` (Number, Deprecated) Admin credentials rotation interval (days). Deprecated: ignored
 - `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `aws_access_key_id` (String) Access Key ID
 - `aws_access_secret_key` (String, Sensitive) Access Secret Key
@@ -37,7 +37,7 @@ AWS dynamic secret resource
 - `custom_username_template` (String) Customize how temporary usernames are generated using go template
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
-- `enable_admin_rotation` (Boolean) Automatic admin credentials rotation
+- `enable_admin_rotation` (Boolean, Deprecated) Automatic admin credentials rotation. Deprecated: ignored
 - `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
 - `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `encryption_key_name` (String) Encrypt dynamic secret details with following key
