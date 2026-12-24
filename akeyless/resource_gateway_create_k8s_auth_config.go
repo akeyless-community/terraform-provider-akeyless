@@ -69,7 +69,7 @@ func resourceK8sAuthConfig() *schema.Resource {
 			"k8s_tls_server_name": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "The hostname used to verify the Kubernetes API server certificate and sent as TLS SNI, instead of the host in k8s_host. Requires k8s_ca_cert. The certificate must chain to k8s_ca_cert.",
+				Description: "The hostname used to verify the Kubernetes API server certificate and sent as TLS SNI, instead of the host in k8s_host. Requires k8s_ca_cert. The certificate must chain to k8s_ca_cert. Requires Gateway 5.10.0 or later.",
 			},
 			"disable_issuer_validation": {
 				Type:        schema.TypeString,

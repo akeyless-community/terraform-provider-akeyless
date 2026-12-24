@@ -137,8 +137,8 @@ func resourceDynamicSecretAws() *schema.Resource {
 			"admin_rotation_interval_days": {
 				Type:        schema.TypeInt,
 				Optional:    true,
-				Description: "Admin credentials rotation interval (days). Deprecated: ignored",
-				Deprecated:  "no longer supported by the Akeyless API; this value is ignored",
+				Description: "Admin credentials rotation interval (days). Removed in Gateway 5.8.0 and no longer sent. On older Gateways, updating this resource disables admin rotation.",
+				Deprecated:  "removed in Gateway 5.8.0 and no longer sent; on older Gateways, updating this resource disables admin rotation",
 			},
 			"aws_external_id": {
 				Type:        schema.TypeString,
@@ -159,8 +159,8 @@ func resourceDynamicSecretAws() *schema.Resource {
 			"enable_admin_rotation": {
 				Type:        schema.TypeBool,
 				Optional:    true,
-				Description: "Automatic admin credentials rotation. Deprecated: ignored",
-				Deprecated:  "no longer supported by the Akeyless API; this value is ignored",
+				Description: "Automatic admin credentials rotation. Removed in Gateway 5.8.0 and no longer sent. On older Gateways, updating this resource disables admin rotation.",
+				Deprecated:  "removed in Gateway 5.8.0 and no longer sent; on older Gateways, updating this resource disables admin rotation",
 			},
 			"item_custom_fields": {
 				Type:        schema.TypeMap,

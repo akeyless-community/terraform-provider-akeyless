@@ -78,7 +78,7 @@ func dataSourceGatewayGetK8sAuthConfig() *schema.Resource {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Required:    false,
-				Description: "The hostname used to verify the Kubernetes API server certificate and sent as TLS SNI, instead of the host in k8s_host",
+				Description: "The hostname used to verify the Kubernetes API server certificate and sent as TLS SNI, instead of the host in k8s_host. Requires Gateway 5.10.0 or later.",
 			},
 			"k8s_pub_keys_pem": {
 				Type:        schema.TypeSet,
