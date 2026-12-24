@@ -26,7 +26,26 @@
     "wif-identity-token-source": false,
     "username": false,
     "aws-account-id": false,
-    "region": false
+    "region": false,
+    "atlassian-auth-type": false,
+    "atlassian-email": false,
+    "atlassian-ca-certificate": false,
+    "atlassian-automation-key": true,
+    "atlassian-client-secret": true,
+    "atlassian-confluence-token": true,
+    "atlassian-jira-token": true,
+    "atlassian-token": true,
+    "acme-ca-certificate": false,
+    "alicloud-access-secret-key": true,
+    "rotated_secret:access-key": true,
+    "rotated_secret:access-key-id": false,
+    "target:access-key": true,
+    "rotated_secret:rotated-password": true,
+    "target:session-token": true,
+    "target:api-key": true,
+    "rotated_secret:rotator-type": false,
+    "rotated_secret:authentication-credentials": false,
+    "eab-hmac-key": true
   },
   "read_as": {
     "custom-field": "custom_fields",
@@ -42,27 +61,68 @@
     "enable-scep": "scep_enabled",
     "scep-challenge-type": "scep_challenge_mode",
     "scep-ra-key-name": "cert_issuer_scep_ra_key_name",
-    "resource_target_ldap.go:username": "ldap_username"
+    "resource_target_ldap.go:username": "ldap_username",
+    "target:key": "protection_key_name",
+    "target:description": "comment",
+    "rotated_secret:key": "protection_key_name",
+    "rotated_secret:description": "item_metadata",
+    "rotated_secret:tags": "item_tags",
+    "rotated_secret:item-custom-fields": "item_custom_fields_details",
+    "rotated_secret:rotation-event-in": "next_rotation_events",
+    "rotated_secret:authentication-credentials": "rotator_creds_type",
+    "rotated_secret:rotate-on-unlock": "item_general_info",
+    "dynamic_secret:description": "metadata",
+    "dynamic_secret:item-custom-fields": "item_custom_fields_details",
+    "dynamic_secret:custom-username-template": "username_template",
+    "dynamic_secret:producer-encryption-key-name": "dynamic_secret_key",
+    "dynamic_secret:password-length": "password_policy_info.password_length",
+    "dynamic_secret:use-capital-letters": "password_policy_info.use_capital_letters",
+    "dynamic_secret:use-lower-letters": "password_policy_info.use_lower_letters",
+    "dynamic_secret:use-numbers": "password_policy_info.use_numbers",
+    "dynamic_secret:use-special-characters": "password_policy_info.use_special_characters",
+    "resource_target_alicloud.go:role-arn": "gw_cloud_identity_external_id_opt.role_arn",
+    "resource_target_alicloud.go:generate-external-id": "gw_cloud_identity_external_id_opt.is_enabled",
+    "resource_target_generic_acme.go:acme-challenge": "challenge_type",
+    "resource_target_generic_acme.go:acme-ca-certificate": "ca_certificate",
+    "resource_target_generic_acme.go:dns-target-creds": "dns_target_name"
   },
   "skip": {
     "resource_target_splunk.go:custom-field": "the update request does not have it",
     "resource_target_db.go:oracle-standby-remove": "an action, not a setting"
   },
   "read_from_value": {
-    "custom-field": "custom_fields"
+    "custom-field": "custom_fields",
+    "resource_rotated_secret_okta.go:rotated-username": "username",
+    "resource_rotated_secret_alicloud.go:access-key-id": "username",
+    "resource_rotated_secret_alicloud.go:access-key": "password"
   },
   "convert": {
     "dns-timeout": "nanoseconds",
-    "dns-propagation-wait": "nanoseconds"
+    "dns-propagation-wait": "nanoseconds",
+    "rotated_secret:password-length": "number",
+    "dynamic_secret:password-length": "number",
+    "max-versions": "number",
+    "rotation-interval": "number",
+    "grace-rotation-interval": "number",
+    "lock-ttl": "number"
   },
   "not_returned": {
     "resource_pki_cert_issuer.go:scep-password": "the SDK says it is never returned",
-    "resource_pki_cert_issuer.go:scep-azure-target": "not in the reply of DescribeItem"
+    "resource_pki_cert_issuer.go:scep-azure-target": "not in the reply of DescribeItem",
+    "keep-prev-version": "an option of the update, not a value",
+    "target:max-versions": "not in the reply of TargetGetDetails",
+    "target:lock-on-read": "not in the reply of TargetGetDetails",
+    "target:lock-ttl": "not in the reply of TargetGetDetails",
+    "target:rotate-on-unlock": "not in the reply of TargetGetDetails",
+    "resource_target_generic_acme.go:eab-key-id": "the server clears it once the ACME account is registered",
+    "resource_target_generic_acme.go:eab-hmac-key": "the server masks it",
+    "resource_rotated_secret_okta.go:rotated-password": "it changes with every rotation"
   },
   "immutable": {
     "resource_pki_cert_issuer.go:scep-challenge-type": "the server refuses to change it once set",
     "resource_pki_cert_issuer.go:scep-azure-target": "the server refuses to change it once set",
-    "resource_usc.go:aws-organization-id": "the update request does not have it"
+    "resource_usc.go:aws-organization-id": "the update request does not have it",
+    "resource_target_generic_acme.go:acme-url": "the server refuses to change it"
   },
   "read_only": {
     "resource_pki_cert_issuer.go:scep-ra-key-name": "Name of the RA key of a dynamic SCEP issuer. The key is generated when the issuer is created"
@@ -70,14 +130,76 @@
   "read_values": {
     "scep-challenge-type": {
       "intune": "dynamic"
+    },
+    "rotated_secret:rotator-type": {
+      "user-pass-rotator": "password",
+      "api-key-rotator": "api-key",
+      "ldap-rotator": "ldap",
+      "azure-storage-account-rotator": "azure-storage-account",
+      "target-rotator": "target"
+    },
+    "resource_rotated_secret_alicloud.go:rotator-type": {
+      "api-key-rotator": "access-key",
+      "target-rotator": "target"
+    },
+    "rotated_secret:authentication-credentials": {
+      "use-self-creds": "use-user-creds"
     }
   },
   "describe": {
     "oracle-standby-port": "Standby DB port (default: the primary port)",
     "oracle-standby-service": "Standby service name (default: the primary service name)",
-    "tags": "List of the tags attached to this object"
+    "tags": "List of the tags attached to this object",
+    "alicloud-access-mode": "The type of credentials to retrieve from AliCloud. Options: [ram_user/assume_role]",
+    "custom-llm-url": "Base URL of the custom LLM API"
   },
   "ordered": {
     "dns-resolvers": "they are tried in this order"
+  },
+  "read_with": {
+    "item-custom-fields": "common.ItemCustomFields(%s)",
+    "rotation-event-in": "common.ReadRotationEventInParam(%s)",
+    "rotated_secret:rotate-on-unlock": "common.RotateOnUnlock(%s)",
+    "resource_target_generic_acme.go:acme-ca-certificate": "common.Base64ForState(d.Get(\"acme_ca_certificate\").(string), %s)"
+  },
+  "send_on_change": {
+    "resource_target_generic_acme.go:eab-key-id": [
+      "eab-key-id",
+      "eab-hmac-key"
+    ],
+    "resource_target_generic_acme.go:eab-hmac-key": [
+      "eab-key-id",
+      "eab-hmac-key"
+    ],
+    "resource_rotated_secret_okta.go:rotated-password": [
+      "rotated-password"
+    ]
+  },
+  "families": {
+    "TargetCreate": {
+      "template": "target",
+      "func": "resource%sTarget",
+      "parts": [
+        "Value.$details",
+        "Target"
+      ]
+    },
+    "RotatedSecretCreate": {
+      "template": "rotated_secret",
+      "func": "resourceRotatedSecret%s",
+      "parts": [
+        "ItemGeneralInfo",
+        "ItemGeneralInfo.RotatedSecretDetails",
+        "ItemGeneralInfo.PasswordPolicy"
+      ]
+    },
+    "DynamicSecretCreate": {
+      "template": "dynamic_secret",
+      "func": "resourceDynamicSecret%s",
+      "parts": []
+    }
+  },
+  "names": {
+    "AliCloud": "alicloud"
   }
 }

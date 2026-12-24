@@ -36,6 +36,10 @@ type rules struct {
 	Ordered         map[string]string            `json:"ordered"`
 	Convert         map[string]string            `json:"convert"`
 	Skip            map[string]string            `json:"skip"`
+	ReadWith        map[string]string            `json:"read_with"`
+	SendOnChange    map[string][]string          `json:"send_on_change"`
+	Families        map[string]family            `json:"families"`
+	Names           map[string]string            `json:"names"`
 }
 
 // gap is one SDK field that a resource does not send.
@@ -64,6 +68,9 @@ type report struct {
 	NewStructs  []string `json:"requests_without_resource"`
 	OldRequests []string `json:"older_requests_without_resource"`
 	Removed     []string `json:"removed_from_sdk"`
+
+	added []newResource // written by this run
+	left  []stop        // new in the SDK and not written
 }
 
 func main() {
@@ -76,7 +83,7 @@ func main() {
 	asJSON := flag.Bool("json", false, "print JSON")
 	flag.Parse()
 
-	rep, err := run(*from, *to, *provider)
+	rep, err := run(*from, *to, *provider, *write)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "sdksync:", err)
 		os.Exit(1)
@@ -98,7 +105,10 @@ func main() {
 }
 
 func generate(rep *report, fromDir, toDir, providerDir, reportFile string) error {
-	g := &generator{dir: providerDir}
+	g := &generator{dir: providerDir, fresh: map[string]newResource{}}
+	for _, res := range rep.added {
+		g.fresh[res.File] = res
+	}
 	if err := json.Unmarshal(rulesFile, &g.rules); err != nil {
 		return err
 	}
@@ -116,7 +126,7 @@ func generate(rep *report, fromDir, toDir, providerDir, reportFile string) error
 	if err != nil {
 		return err
 	}
-	g.returns, g.others = code.returns, code.others
+	g.returns, g.others, g.known = code.returns, code.others, code.known
 	if err := g.removeFields(rep.removedFields); err != nil {
 		return err
 	}
@@ -130,6 +140,18 @@ func generate(rep *report, fromDir, toDir, providerDir, reportFile string) error
 	fmt.Printf("written: %d fields\nstopped: %d fields, a person must decide\n", len(g.written), len(g.stops))
 	for _, s := range g.stops {
 		fmt.Printf("  %-42s %-28s %s\n", s.File, s.Field, s.Reason)
+	}
+	fmt.Printf("new resources: %d\n", len(rep.added))
+	for _, r := range rep.added {
+		fmt.Println("  " + r.Name)
+	}
+	fmt.Printf("to check in the new resources: %d\n", len(g.checks))
+	for _, s := range g.checks {
+		fmt.Printf("  %-42s %-28s %s\n", s.File, s.Field, s.Reason)
+	}
+	fmt.Printf("new in the SDK, not written: %d\n", len(rep.left))
+	for _, s := range rep.left {
+		fmt.Printf("  %-42s %s\n", s.File, s.Reason)
 	}
 	if reportFile != "" {
 		return os.WriteFile(reportFile, []byte(markdown(rep, g)), 0o644)
@@ -149,10 +171,22 @@ func markdown(rep *report, g *generator) string {
 			fmt.Fprintf(&b, "| `%s` | `%s` | %s |\n", resourceName(s.File), s.Field, s.Reason)
 		}
 	}
-	if len(rep.NewStructs) > 0 {
-		fmt.Fprintf(&b, "\n## New in the SDK, without a resource (%d)\n\n", len(rep.NewStructs))
-		for _, n := range rep.NewStructs {
-			fmt.Fprintf(&b, "- `%s`\n", n)
+	if len(rep.left) > 0 {
+		fmt.Fprintf(&b, "\n## New in the SDK, not written (%d)\n\n| Request | Why |\n|---|---|\n", len(rep.left))
+		for _, s := range rep.left {
+			fmt.Fprintf(&b, "| `%s` | %s |\n", s.File, s.Reason)
+		}
+	}
+	if len(rep.added) > 0 {
+		fmt.Fprintf(&b, "\n## New resources (%d)\n\n", len(rep.added))
+		for _, r := range rep.added {
+			fmt.Fprintf(&b, "- `%s`\n", r.Name)
+		}
+		if len(g.checks) > 0 {
+			b.WriteString("\nPlease check these fields. They were written in the safe way, because the SDK does not say enough:\n\n| Resource | Field | What to check |\n|---|---|---|\n")
+			for _, s := range g.checks {
+				fmt.Fprintf(&b, "| `%s` | `%s` | %s |\n", resourceName(s.File), s.Field, s.Reason)
+			}
 		}
 	}
 	fields := map[string][]string{}
@@ -182,7 +216,7 @@ func resourceName(file string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(file, "resource_"), ".go")
 }
 
-func run(fromDir, toDir, providerDir string) (*report, error) {
+func run(fromDir, toDir, providerDir string, write bool) (*report, error) {
 	var r rules
 	if err := json.Unmarshal(rulesFile, &r); err != nil {
 		return nil, fmt.Errorf("rules.json: %w", err)
@@ -199,7 +233,20 @@ func run(fromDir, toDir, providerDir string) (*report, error) {
 	if err != nil {
 		return nil, err
 	}
-	return compare(before, sdk, code, r), nil
+	rep := compare(before, sdk, code, r)
+	if !write || len(rep.NewStructs) == 0 {
+		return rep, nil
+	}
+	added, left, err := addResources(rep.NewStructs, sdk, r, providerDir)
+	if err != nil {
+		return nil, err
+	}
+	if code, err = loadProvider(providerDir); err != nil {
+		return nil, err
+	}
+	rep = compare(before, sdk, code, r)
+	rep.added, rep.left = added, left
+	return rep, nil
 }
 
 func compare(before, sdk map[string]map[string]sdkField, code *providerCode, r rules) *report {
@@ -223,7 +270,17 @@ func compare(before, sdk map[string]map[string]sdkField, code *providerCode, r r
 	gaps := map[gapKey]*gap{}
 	isNew := map[gapKey]bool{}
 	kinds := map[string]map[string]bool{}
-	for k, set := range merged {
+	order := make([]key, 0, len(merged))
+	for k := range merged {
+		order = append(order, k)
+	}
+	// create comes first, so its type and description are the ones of the field
+	sort.Slice(order, func(i, j int) bool {
+		a, b := order[i], order[j]
+		return a.file+"\x00"+a.kind+"\x00"+a.name < b.file+"\x00"+b.kind+"\x00"+b.name
+	})
+	for _, k := range order {
+		set := merged[k]
 		fields, ok := sdk[k.name]
 		if !ok {
 			rep.Removed = append(rep.Removed, fmt.Sprintf("%s: %s is gone from the SDK", k.file, k.name))
@@ -256,11 +313,11 @@ func compare(before, sdk map[string]map[string]sdkField, code *providerCode, r r
 				g = &gap{File: k.file, Field: f.Name, Type: f.Type, Doc: f.Doc, InSchema: inSchema}
 				gaps[gk] = g
 			}
-			if g.Type != f.Type {
+			if strings.TrimPrefix(g.Type, "*") != strings.TrimPrefix(f.Type, "*") {
 				g.Note = "create and update use different types: " + g.Type + ", " + f.Type
 			}
 			if k.kind == "create" {
-				g.Create = k.name
+				g.Create, g.Type = k.name, f.Type
 			} else {
 				g.Update = k.name
 			}

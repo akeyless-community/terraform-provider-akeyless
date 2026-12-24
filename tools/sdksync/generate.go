@@ -50,6 +50,9 @@ type generator struct {
 	others     []request
 	returns    map[string]string // provider helper -> SDK struct it returns first
 	written    []gap
+	fresh      map[string]newResource // resources that this run adds
+	known      map[string][]knownField
+	checks     []stop // fields of new resources that a person should look at
 }
 
 // source is one parsed resource file.
@@ -199,19 +202,31 @@ var kinds = map[string]kind{
 		}, read: map[string]string{"map[string]string": "%s"}},
 }
 
-var secretWords = regexp.MustCompile(`(?i)password|secret|token|credential|private|seed|api.?key|passphrase`)
+var secretWords = regexp.MustCompile(`(?i)password|secret|token|credential|private|seed|hmac|api.?key|passphrase`)
 var defaultWords = regexp.MustCompile(`(?i)default`)
 
 // field returns the edits that add one field, or the reason a person must decide.
 func (g *generator) field(s *source, x gap) ([]edit, string) {
-	id := x.File + ":" + x.Field
-	if why := g.rules.Skip[id]; why != "" {
+	if why, ok := pick(g.rules.Skip, x); ok {
 		return nil, "skipped by rules.json: " + why
 	}
-	immutable := g.rules.Immutable[id] != ""
+	_, fresh := g.fresh[x.File]
+	// nobody uses a new resource yet, so what is unclear is written in the safe way and listed to be checked
+	check := func(reason string) { g.checks = append(g.checks, stop{x.File, x.Field, reason}) }
+	required := !strings.HasPrefix(x.Type, "*") && kinds[x.Type].schema != "" && kinds[x.Type].elem == "" && !strings.HasPrefix(x.Type, "Nullable")
+	if required && !fresh {
+		return nil, "a new required field would break existing configs"
+	}
+	_, immutable := pick(g.rules.Immutable, x)
 	if immutable {
-		x.Update = ""
-	} else if x.Note != "" {
+		if !strings.HasPrefix(g.sdk[x.Update][g.goName(x.Update, x.Field)].Type, "*") && required {
+			// the update request must repeat it
+		} else {
+			x.Update = ""
+		}
+	} else if fresh && x.Create != "" && x.Update == "" {
+		immutable = true
+	} else if x.Note != "" && !(fresh && x.Create == "") {
 		return nil, x.Note
 	}
 	for _, r := range g.others {
@@ -234,12 +249,17 @@ func (g *generator) field(s *source, x gap) ([]edit, string) {
 			return fmt.Sprintf("%s = common.ExpandStringList(%s.([]interface{}))", field, v)
 		}
 	}
-	secret, decided := g.rules.Secret[x.Field]
+	secret, decided := pick(g.rules.Secret, x)
 	if !decided && secretWords.MatchString(x.Field+" "+x.Doc) {
-		return nil, "may hold a secret: set it in \"secret\" in rules.json"
-	}
-	if k.schema == "TypeBool" && defaultWords.MatchString(x.Doc) {
-		return nil, "a bool with a default: false and unset cannot be told apart"
+		if !fresh {
+			return nil, "may hold a secret: set it in \"secret\" in rules.json"
+		}
+		if same, ok := g.knownSecret(strings.ReplaceAll(x.Field, "-", "_")); ok {
+			secret = same
+		} else {
+			secret = true
+			check("marked as sensitive, because its name or description suggests a secret")
+		}
 	}
 	if x.InSchema {
 		return nil, "already in the schema but not sent"
@@ -247,7 +267,7 @@ func (g *generator) field(s *source, x gap) ([]edit, string) {
 	if s.res == nil {
 		return nil, "no schema.Resource with a Schema in this file"
 	}
-	if g.rules.ReadOnly[id] != "" {
+	if _, ok := pick(g.rules.ReadOnly, x); ok {
 		return g.readOnly(s, x, k)
 	}
 	fields, ok := value(s.res, "Schema").(*ast.CompositeLit)
@@ -273,11 +293,27 @@ func (g *generator) field(s *source, x gap) ([]edit, string) {
 			continue
 		}
 		goName := g.goName(req, x.Field)
-		cond := "ok"
-		if req == x.Update {
-			cond = "ok || d.HasChange(" + strconv.Quote(key) + ")"
+		target := site.name + "." + goName
+		code := ""
+		if with, ok := pick(g.rules.SendOnChange, x); ok && req == x.Update {
+			var keys []string
+			for _, w := range with {
+				keys = append(keys, strconv.Quote(strings.ReplaceAll(w, "-", "_")))
+			}
+			code = fmt.Sprintf("if d.HasChanges(%s) {\n%s\n}\n", strings.Join(keys, ", "), k.send(target, "d.Get("+strconv.Quote(key)+")"))
+		} else if required {
+			code = k.send(target, "d.Get("+strconv.Quote(key)+")") + "\n"
+		} else if strings.TrimPrefix(x.Type, "*") == "bool" && (fresh || defaultWords.MatchString(x.Doc)) {
+			// false is a choice too, so it is sent when the config sets it
+			code = fmt.Sprintf("if v, ok := common.ConfiguredBool(d, %q); ok {\ncommon.GetAkeylessPtr(&%s, v)\n}\n", key, target)
+		} else {
+			cond := "ok"
+			if req == x.Update {
+				cond = "ok || d.HasChange(" + strconv.Quote(key) + ")"
+			}
+			code = fmt.Sprintf("if v, ok := d.GetOk(%q); %s {\n%s\n}\n", key, cond, k.send(target, "v"))
 		}
-		edits = append(edits, edit{site.pos, site.pos, fmt.Sprintf("if v, ok := d.GetOk(%q); %s {\n%s\n}\n", key, cond, k.send(site.name+"."+goName, "v"))})
+		edits = append(edits, edit{site.pos, site.pos, code})
 		sites++
 	}
 	if sites == 0 {
@@ -286,16 +322,35 @@ func (g *generator) field(s *source, x gap) ([]edit, string) {
 
 	read, reason := g.readBack(s, x, key, k)
 	if reason != "" {
-		return nil, reason
+		if !fresh {
+			return nil, reason
+		}
+		check("sent, but not read back: " + reason)
 	}
 	edits = append(edits, read...)
 
 	doc := strings.TrimRight(x.Doc, ". ")
-	if better := g.rules.Describe[x.Field]; better != "" {
+	if better, ok := pick(g.rules.Describe, x); ok {
 		doc = better
 	}
 	if doc == "" {
-		return nil, "the SDK has no description"
+		if !fresh {
+			return nil, "the SDK has no description"
+		}
+		if doc = g.knownDoc(x.File, key); doc == "" {
+			doc = strings.ToUpper(key[:1]) + strings.ReplaceAll(key[1:], "_", " ")
+			check("the SDK has no description")
+		}
+	}
+	if required {
+		entry := fmt.Sprintf("%q: {\nType: schema.%s,\nRequired: true,\n", key, k.schema)
+		if secret {
+			entry += "Sensitive: true,\n"
+		}
+		if immutable {
+			entry += "ForceNew: true,\n"
+		}
+		return append(edits, s.schemaEnd(fields, entry+fmt.Sprintf("Description: %q,\n},\n", doc))), ""
 	}
 	entry := fmt.Sprintf("%q: {\nType: schema.%s,\nOptional: true,\n", key, k.schema)
 	if secret {
@@ -309,11 +364,32 @@ func (g *generator) field(s *source, x gap) ([]edit, string) {
 		entry += "ForceNew: true,\n"
 	}
 	keep := "KeepWhenUnset"
-	if g.rules.Convert[x.Field] == "nanoseconds" {
+	if c, _ := pick(g.rules.Convert, x); c == "nanoseconds" {
 		keep = "KeepDurationWhenUnset"
 	}
 	entry += fmt.Sprintf("DiffSuppressFunc: common.%s(%q),\n},\n", keep, key)
 	return append(edits, s.schemaEnd(fields, entry)), ""
+}
+
+// knownSecret tells whether the other resources mark a field as sensitive, when they all agree.
+func (g *generator) knownSecret(key string) (secret, known bool) {
+	for i, k := range g.known[key] {
+		if i > 0 && k.sensitive != secret {
+			return false, false
+		}
+		secret, known = k.sensitive, true
+	}
+	return secret, known
+}
+
+// knownDoc returns the description that another resource of the same family has for a field.
+func (g *generator) knownDoc(file, key string) string {
+	for _, k := range g.known[key] {
+		if k.doc != "" && familyOf(k.file) == familyOf(file) {
+			return strings.TrimRight(k.doc, ". ")
+		}
+	}
+	return ""
 }
 
 func (g *generator) goName(req, field string) string {
@@ -447,7 +523,7 @@ func sdkCall(e ast.Expr) (string, ast.Expr) {
 // readBack looks for the field in the parts of the response that the Read function already uses.
 // It writes the code only when there is exactly one match.
 func (g *generator) readBack(s *source, x gap, key string, k kind) ([]edit, string) {
-	if g.rules.NotReturned[x.File+":"+x.Field] != "" {
+	if _, ok := pick(g.rules.NotReturned, x); ok {
 		return nil, ""
 	}
 	id, ok := s.action("Read").(*ast.Ident)
@@ -468,12 +544,17 @@ func (g *generator) readBack(s *source, x gap, key string, k kind) ([]edit, stri
 		return nil, "the Read function does not return only an error"
 	}
 	roots, parts := g.responseParts(s, read)
+	for _, path := range g.fresh[x.File].parts {
+		for name, r := range roots {
+			if expr, p, ok := g.follow(name, r, path); ok {
+				parts[expr] = p
+			}
+		}
+	}
 
 	want := strings.Split(x.Field, ".")
-	for _, rule := range []string{x.Field, x.File + ":" + x.Field} {
-		if as := g.rules.ReadAs[rule]; as != "" {
-			want = strings.Split(as, ".")
-		}
+	if as, ok := pick(g.rules.ReadAs, x); ok {
+		want = strings.Split(as, ".")
 	}
 	found := map[string]readMatch{}
 	for expr, p := range parts {
@@ -483,8 +564,8 @@ func (g *generator) readBack(s *source, x gap, key string, k kind) ([]edit, stri
 	}
 	if len(found) == 0 {
 		for name, r := range roots {
-			if inValue := g.rules.ReadFromValue[x.Field]; inValue != "" && strings.HasPrefix(r.typ, "map[string]") {
-				return []edit{{r.pos, r.pos, fmt.Sprintf("\nif err := common.SetFromSecretValue(d, %q, %s[\"value\"], %q); err != nil {\n%s\n}", key, name, inValue, fail)}}, ""
+			if inValue, _ := pick(g.rules.ReadFromValue, x); inValue != "" && strings.HasPrefix(r.typ, "map[string]") {
+				return []edit{{r.pos, r.pos, fmt.Sprintf("\nif err := common.%s(d, %q, %s[\"value\"], %q); err != nil {\n%s\n}", map[bool]string{true: "SetTextFromSecretValue", false: "SetFromSecretValue"}[k.schema == "TypeString"], key, name, inValue, fail)}}, ""
 			}
 		}
 		return nil, "the API does not return it where Read looks"
@@ -499,13 +580,20 @@ func (g *generator) readBack(s *source, x gap, key string, k kind) ([]edit, stri
 	}
 	for _, m := range found {
 		wrap := k.read[m.typ]
-		if g.rules.Convert[x.Field] == "nanoseconds" && k.schema == "TypeString" && m.typ == "int64" {
-			wrap = "common.ConvertNanoSecondsIntoDurationString(%s)"
+		convert, _ := pick(g.rules.Convert, x)
+		number := m.typ == "int64" || m.typ == "int32"
+		if convert == "nanoseconds" && k.schema == "TypeString" && m.typ == "int64" {
+			wrap = "common.DurationText(%s)"
+		} else if convert == "number" && k.schema == "TypeString" && number {
+			wrap = "common.NumberText(int64(%s))"
+		}
+		if with, ok := pick(g.rules.ReadWith, x); ok {
+			wrap = with
 		}
 		if wrap == "" {
 			return nil, "sent as " + x.Type + " but returned as " + m.typ
 		}
-		if from := g.rules.ReadValues[x.Field]; len(from) > 0 {
+		if from, _ := pick(g.rules.ReadValues, x); len(from) > 0 {
 			var pairs []string
 			for a, b := range from {
 				pairs = append(pairs, fmt.Sprintf("%q: %q", a, b))
@@ -514,6 +602,16 @@ func (g *generator) readBack(s *source, x gap, key string, k kind) ([]edit, stri
 			wrap = "common.Translate(" + wrap + ", map[string]string{" + strings.Join(pairs, ", ") + "})"
 		}
 		code := fmt.Sprintf("if err := d.Set(%q, %s); err != nil {\n%s\n}\n", key, fmt.Sprintf(wrap, m.expr), fail)
+		i := strings.LastIndex(m.expr, ".Get")
+		_, fresh := g.fresh[x.File]
+		flag := strings.HasPrefix(wrap, "strconv")
+		if in := m.expr[:i]; (flag || fresh) && in != m.root {
+			m.guards = append(m.guards, in)
+		}
+		if flag {
+			// no value is not the same as false
+			m.guards = append(m.guards, m.expr[:i+1]+strings.TrimSuffix(m.expr[i+4:], "()"))
+		}
 		if len(m.guards) > 0 {
 			code = "if " + strings.Join(m.guards, " != nil && ") + " != nil {\n" + code + "}\n"
 		}
@@ -569,7 +667,8 @@ func (g *generator) readOnly(s *source, x gap, k kind) ([]edit, string) {
 	if !ok {
 		return nil, "the schema is not written in this file"
 	}
-	entry := fmt.Sprintf("%q: {\nType: schema.%s,\nComputed: true,\nDescription: %q,\n},\n", key, k.schema, g.rules.ReadOnly[x.File+":"+x.Field])
+	about, _ := pick(g.rules.ReadOnly, x)
+	entry := fmt.Sprintf("%q: {\nType: schema.%s,\nComputed: true,\nDescription: %q,\n},\n", key, k.schema, about)
 	return append(read, s.schemaEnd(fields, entry)), ""
 }
 
@@ -586,6 +685,23 @@ func (s *source) importEdit(path string) []edit {
 		}
 	}
 	return []edit{{first, first, strconv.Quote(path) + "\n"}}
+}
+
+// follow walks from a reply to a struct inside it: Value.WebTargetDetails.
+func (g *generator) follow(name string, r root, path string) (string, part, bool) {
+	expr, p := name, part{typ: r.typ, root: name}
+	for _, step := range strings.Split(path, ".") {
+		f, ok := g.sdk[p.typ][step]
+		if !ok {
+			return "", part{}, false
+		}
+		if expr != name {
+			p.guards = append(p.guards, expr)
+		}
+		expr += "." + step
+		p.typ = strings.TrimPrefix(f.Type, "*")
+	}
+	return expr, p, true
 }
 
 func plain(s string) string {

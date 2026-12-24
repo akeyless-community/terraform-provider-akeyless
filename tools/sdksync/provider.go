@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"go/types"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -30,6 +31,14 @@ type providerCode struct {
 	schema map[string]map[string]bool
 	// provider helper -> SDK struct it returns first
 	returns map[string]string
+	// schema key -> how the resources of the provider describe it
+	known map[string][]knownField
+}
+
+// knownField is a field that a resource already has.
+type knownField struct {
+	file, doc string
+	sensitive bool
 }
 
 // loadProvider parses the resources in dir (the akeyless folder) and the helpers they call.
@@ -60,13 +69,14 @@ func loadProvider(dir string) (*providerCode, error) {
 		}
 	}
 
-	code := &providerCode{used: map[string]bool{}, schema: map[string]map[string]bool{}, returns: map[string]string{}}
+	code := &providerCode{used: map[string]bool{}, schema: map[string]map[string]bool{}, returns: map[string]string{}, known: map[string][]knownField{}}
 	for name, f := range files {
 		alias := sdkAlias(f)
 		if alias == "" {
 			continue
 		}
 		code.schema[name] = schemaKeys(f)
+		addKnown(code.known, name, f)
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Body == nil {
@@ -89,6 +99,10 @@ func loadProvider(dir string) (*providerCode, error) {
 			}
 		}
 	}
+	sort.SliceStable(code.others, func(i, j int) bool {
+		a, b := code.others[i], code.others[j]
+		return a.File+"\x00"+a.Struct < b.File+"\x00"+b.Struct
+	})
 	return code, nil
 }
 
@@ -239,6 +253,34 @@ func paramName(fn *ast.FuncDecl, index int) string {
 		}
 	}
 	return ""
+}
+
+// addKnown collects the description and the sensitivity of the fields in a file.
+func addKnown(known map[string][]knownField, file string, f *ast.File) {
+	ast.Inspect(f, func(n ast.Node) bool {
+		kv, ok := n.(*ast.KeyValueExpr)
+		if !ok {
+			return true
+		}
+		name, ok := kv.Key.(*ast.BasicLit)
+		lit, isLit := kv.Value.(*ast.CompositeLit)
+		if !ok || !isLit || value(lit, "Type") == nil {
+			return true
+		}
+		key, _ := strconv.Unquote(name.Value)
+		field := knownField{file: file}
+		if doc, ok := value(lit, "Description").(*ast.BasicLit); ok {
+			field.doc, _ = strconv.Unquote(doc.Value)
+		}
+		if s, ok := value(lit, "Sensitive").(*ast.Ident); ok {
+			field.sensitive = s.Name == "true"
+		}
+		known[key] = append(known[key], field)
+		return true
+	})
+	for _, list := range known {
+		sort.SliceStable(list, func(i, j int) bool { return list[i].file < list[j].file })
+	}
 }
 
 // schemaKeys returns the keys of the map[string]*schema.Schema literals in a file.
