@@ -160,6 +160,7 @@ func TestRotatedSecretSshWithProvisionResource(t *testing.T) {
 			name 						= "%v"
 			target_name 				= "%v"
 			rotator_type 				= "key"
+			rotated_username 			= "admin"
 			authentication_credentials 	= "use-target-creds"
 		}
 		resource "akeyless_rotated_secret_provision" "%v" {
@@ -232,6 +233,7 @@ func createSshKeyRotatedSecret(t *testing.T, rsPath, targetPath string) {
 		Token:       &token,
 	}
 	common.GetAkeylessPtr(&body.AuthenticationCredentials, "use-target-creds")
+	common.GetAkeylessPtr(&body.RotatedUsername, "admin")
 
 	_, resp, err := client.RotatedSecretCreateSsh(context.Background()).Body(body).Execute()
 	if err != nil {
