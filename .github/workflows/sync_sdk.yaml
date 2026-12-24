@@ -1,0 +1,64 @@
+name: Sync SDK
+
+# Opens a draft pull request that syncs the provider to a new version of the Akeyless Go SDK.
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_version:
+        description: 'akeyless-go version, for example v5.0.48'
+        default: latest
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-sdk
+
+jobs:
+  sync:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up GO
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+
+      - name: Sync
+        env:
+          SDK_VERSION: ${{ inputs.sdk_version }}
+          SYNC_REPORT: ${{ runner.temp }}/report.md
+        run: scripts/sync-sdk.sh "$SDK_VERSION"
+
+      # The CI token is used so that the checks run on the pull request: GitHub does not start them
+      # for a pull request opened with the default token.
+      - name: Open a draft pull request
+        env:
+          GH_TOKEN: ${{ secrets.AKEYLESS_CI_GITHUB_TOKEN }}
+          REPORT: ${{ runner.temp }}/report.md
+        run: |
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "Nothing to sync"
+            exit 0
+          fi
+          sdk=$(go list -m -f '{{.Version}}' github.com/akeylesslabs/akeyless-go/v5)
+          branch="sync-sdk-${sdk}"
+          title="Sync provider to Go SDK ${sdk}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A
+          git commit -m "$title"
+          gh auth setup-git
+          git push origin "$branch"
+          gh pr create --draft --base "$GITHUB_REF_NAME" --head "$branch" --title "$title" --body-file "$REPORT"

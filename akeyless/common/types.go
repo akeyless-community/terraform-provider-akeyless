@@ -26,6 +26,7 @@ const (
 	ServiceAccountRotator = "service-account-rotator"
 	StorageAccountRotator = "azure-storage-account-rotator"
 	TargetRotator         = "target-rotator"
+	KeyRotator            = "key-rotator"
 
 	UseExisting = "use-existing"
 
