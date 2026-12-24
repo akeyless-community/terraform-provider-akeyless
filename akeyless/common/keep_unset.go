@@ -41,3 +41,10 @@ func Translate(value string, names map[string]string) string {
 	}
 	return value
 }
+
+// ListChanges returns what was added to and removed from a list, for an API that updates it by its changes.
+func ListChanges(d *schema.ResourceData, field string) (added, removed []string) {
+	before, after := d.GetChange(field)
+	old, current := before.(*schema.Set), after.(*schema.Set)
+	return ExpandStringList(current.Difference(old).List()), ExpandStringList(old.Difference(current).List())
+}

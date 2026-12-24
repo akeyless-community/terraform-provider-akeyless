@@ -74,7 +74,8 @@
   },
   "describe": {
     "oracle-standby-port": "Standby DB port (default: the primary port)",
-    "oracle-standby-service": "Standby service name (default: the primary service name)"
+    "oracle-standby-service": "Standby service name (default: the primary service name)",
+    "tags": "List of the tags attached to this object"
   },
   "ordered": {
     "dns-resolvers": "they are tried in this order"

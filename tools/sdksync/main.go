@@ -48,6 +48,9 @@ type gap struct {
 	Update   string `json:"update,omitempty"`
 	InSchema bool   `json:"in_schema"`
 	Note     string `json:"note,omitempty"`
+	// Add and Remove are the update fields of a list that is updated by its changes: tags, add-tag, rm-tag.
+	Add    string `json:"add,omitempty"`
+	Remove string `json:"remove,omitempty"`
 }
 
 // removedField is a field that the provider sends and the SDK no longer has.
@@ -262,6 +265,20 @@ func compare(before, sdk map[string]map[string]sdkField, code *providerCode, r r
 				g.Update = k.name
 			}
 		}
+	}
+	// a list that create takes whole (tags) and update takes as changes (add-tag, rm-tag) is one field
+	for gk, g := range gaps {
+		one := strings.TrimSuffix(gk.field, "s")
+		add, rm := gapKey{gk.file, "add-" + one}, gapKey{gk.file, "rm-" + one}
+		if one == gk.field || g.Update != "" || gaps[add] == nil || gaps[rm] == nil || gaps[add].Update != gaps[rm].Update {
+			continue
+		}
+		if g.Type != "[]string" || gaps[add].Type != g.Type || gaps[rm].Type != g.Type {
+			continue
+		}
+		g.Update, g.Add, g.Remove = gaps[add].Update, add.field, rm.field
+		delete(gaps, add)
+		delete(gaps, rm)
 	}
 	for gk, g := range gaps {
 		if g.Note == "" && !g.InSchema && kinds[g.File]["create"] && kinds[g.File]["update"] {

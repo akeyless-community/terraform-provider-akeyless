@@ -266,12 +266,13 @@ func (g *generator) field(s *source, x gap) ([]edit, string) {
 		if reason != "" {
 			return nil, reason
 		}
-		goName := ""
-		for n, f := range g.sdk[req] {
-			if f.Name == x.Field {
-				goName = n
-			}
+		if req == x.Update && x.Add != "" {
+			edits = append(edits, edit{site.pos, site.pos, fmt.Sprintf("if d.HasChange(%q) {\n%[2]s.%[3]s, %[2]s.%[4]s = common.ListChanges(d, %[1]q)\n}\n",
+				key, site.name, g.goName(req, x.Add), g.goName(req, x.Remove))})
+			sites++
+			continue
 		}
+		goName := g.goName(req, x.Field)
 		cond := "ok"
 		if req == x.Update {
 			cond = "ok || d.HasChange(" + strconv.Quote(key) + ")"
@@ -290,8 +291,8 @@ func (g *generator) field(s *source, x gap) ([]edit, string) {
 	edits = append(edits, read...)
 
 	doc := strings.TrimRight(x.Doc, ". ")
-	if doc == "" {
-		doc = g.rules.Describe[x.Field]
+	if better := g.rules.Describe[x.Field]; better != "" {
+		doc = better
 	}
 	if doc == "" {
 		return nil, "the SDK has no description"
@@ -315,6 +316,15 @@ func (g *generator) field(s *source, x gap) ([]edit, string) {
 	return append(edits, s.schemaEnd(fields, entry)), ""
 }
 
+func (g *generator) goName(req, field string) string {
+	for n, f := range g.sdk[req] {
+		if f.Name == field {
+			return n
+		}
+	}
+	return ""
+}
+
 // schemaEnd adds an entry after the last one of the schema.
 func (s *source) schemaEnd(fields *ast.CompositeLit, entry string) edit {
 	last, end := s.at(fields.Elts[len(fields.Elts)-1].End()), s.at(fields.Rbrace)
@@ -333,6 +343,26 @@ type site struct {
 	name string
 	pos  int
 	fn   string
+}
+
+// action returns the function of a resource action, which is set as Read or as ReadContext.
+func (s *source) action(name string) ast.Expr {
+	if fn := value(s.res, name); fn != nil {
+		return fn
+	}
+	return value(s.res, name+"Context")
+}
+
+// hasConfig reports whether a function gets the resource data as d.
+func hasConfig(fn *ast.FuncDecl) bool {
+	for _, p := range fn.Type.Params.List {
+		for _, name := range p.Names {
+			if name.Name == "d" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // sendSite finds the one statement that sends a request: _, _, err := client.X(ctx).Body(body).Execute()
@@ -371,7 +401,7 @@ func (s *source) sendSite(req, action string) (site, string) {
 		})
 	}
 	if len(found) > 1 {
-		if id, ok := value(s.res, action).(*ast.Ident); ok {
+		if id, ok := s.action(action).(*ast.Ident); ok {
 			var main []site
 			for _, f := range found {
 				if f.fn == id.Name {
@@ -383,6 +413,9 @@ func (s *source) sendSite(req, action string) (site, string) {
 	}
 	switch len(found) {
 	case 1:
+		if !hasConfig(s.funcs[found[0].fn]) {
+			return site{}, found[0].fn + " sends " + req + " but does not get d"
+		}
 		return found[0], ""
 	case 0:
 		return site{}, "cannot find where " + req + " is sent"
@@ -417,11 +450,24 @@ func (g *generator) readBack(s *source, x gap, key string, k kind) ([]edit, stri
 	if g.rules.NotReturned[x.File+":"+x.Field] != "" {
 		return nil, ""
 	}
-	id, ok := value(s.res, "Read").(*ast.Ident)
+	id, ok := s.action("Read").(*ast.Ident)
 	if !ok || s.funcs[id.Name] == nil {
 		return nil, "no Read function in this file"
 	}
-	roots, parts := g.responseParts(s, s.funcs[id.Name])
+	read := s.funcs[id.Name]
+	fail := ""
+	if res := read.Type.Results; res != nil && len(res.List) == 1 {
+		switch types.ExprString(res.List[0].Type) {
+		case "error":
+			fail = "return err"
+		case "diag.Diagnostics":
+			fail = "return common.DiagnosticsFromErr(err)"
+		}
+	}
+	if fail == "" {
+		return nil, "the Read function does not return only an error"
+	}
+	roots, parts := g.responseParts(s, read)
 
 	want := strings.Split(x.Field, ".")
 	for _, rule := range []string{x.Field, x.File + ":" + x.Field} {
@@ -438,7 +484,7 @@ func (g *generator) readBack(s *source, x gap, key string, k kind) ([]edit, stri
 	if len(found) == 0 {
 		for name, r := range roots {
 			if inValue := g.rules.ReadFromValue[x.Field]; inValue != "" && strings.HasPrefix(r.typ, "map[string]") {
-				return []edit{{r.pos, r.pos, fmt.Sprintf("\nif err := common.SetFromSecretValue(d, %q, %s[\"value\"], %q); err != nil {\nreturn err\n}", key, name, inValue)}}, ""
+				return []edit{{r.pos, r.pos, fmt.Sprintf("\nif err := common.SetFromSecretValue(d, %q, %s[\"value\"], %q); err != nil {\n%s\n}", key, name, inValue, fail)}}, ""
 			}
 		}
 		return nil, "the API does not return it where Read looks"
@@ -467,7 +513,7 @@ func (g *generator) readBack(s *source, x gap, key string, k kind) ([]edit, stri
 			sort.Strings(pairs)
 			wrap = "common.Translate(" + wrap + ", map[string]string{" + strings.Join(pairs, ", ") + "})"
 		}
-		code := fmt.Sprintf("if err := d.Set(%q, %s); err != nil {\nreturn err\n}\n", key, fmt.Sprintf(wrap, m.expr))
+		code := fmt.Sprintf("if err := d.Set(%q, %s); err != nil {\n%s\n}\n", key, fmt.Sprintf(wrap, m.expr), fail)
 		if len(m.guards) > 0 {
 			code = "if " + strings.Join(m.guards, " != nil && ") + " != nil {\n" + code + "}\n"
 		}
