@@ -21,6 +21,7 @@ func resourceAuthMethodOci() *schema.Resource {
 			State: resourceAuthMethodOciImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"owner": common.AuthMethodOwnerSchema(),
 			"name": {
 				Type:             schema.TypeString,
 				Required:         true,
@@ -158,6 +159,9 @@ func resourceAuthMethodOciCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.GwBoundIps, gwBoundIps)
 	common.GetAkeylessPtr(&body.ProductType, productType)
 
+	if owner := common.AuthMethodOwnerForCreate(d); owner != nil {
+		body.Owner = *akeyless_api.NewNullableString(owner)
+	}
 	rOut, resp, err := client.CreateAuthMethodOCI(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("failed to create auth method", resp, err)
@@ -192,6 +196,9 @@ func resourceAuthMethodOciRead(d *schema.ResourceData, m interface{}) error {
 	rOut, res, err := client.AuthMethodGet(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "failed to get value", res, err)
+	}
+	if err := d.Set("owner", rOut.GetOwner()); err != nil {
+		return err
 	}
 
 	if rOut.AuthMethodAccessId != nil {
@@ -365,6 +372,9 @@ func resourceAuthMethodOciUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.GwBoundIps, gwBoundIps)
 	common.GetAkeylessPtr(&body.ProductType, productType)
 
+	if owner := common.AuthMethodOwnerForUpdate(d); owner != nil {
+		body.Owner = *akeyless_api.NewNullableString(owner)
+	}
 	_, resp, err := client.UpdateAuthMethodOCI(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("failed to update auth method", resp, err)

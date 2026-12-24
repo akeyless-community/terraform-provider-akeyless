@@ -17,6 +17,7 @@ func resourceRotatedSecretAerospike() *schema.Resource {
 		Update: resourceRotatedSecretAerospikeUpdate, Delete: resourceRotatedSecretAerospikeDelete,
 		Importer: &schema.ResourceImporter{State: resourceRotatedSecretAerospikeImport},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -256,6 +257,7 @@ func resourceRotatedSecretAerospikeCreate(d *schema.ResourceData, m interface{})
 	}
 	body.ItemCustomFields = &custom
 
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.RotatedSecretCreateAerospike(context.Background()).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create rotated secret", resp, err)
@@ -346,6 +348,7 @@ func resourceRotatedSecretAerospikeUpdate(d *schema.ResourceData, m interface{})
 	body.RotationEventIn, body.AddTag, body.RmTag = events, add, remove
 	body.ItemCustomFields = &custom
 
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.RotatedSecretUpdateAerospike(context.Background()).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update rotated secret", resp, err)

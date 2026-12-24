@@ -25,6 +25,7 @@ func resourceRotatedSecretOpenAI() *schema.Resource {
 			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("api_key"), cty.GetAttrPath("api_key_wo")),
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -239,6 +240,7 @@ func resourceRotatedSecretOpenAICreate(d *schema.ResourceData, m interface{}) er
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.RotatedSecretCreateOpenAI(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create rotated secret", resp, err)
@@ -499,6 +501,7 @@ func resourceRotatedSecretOpenAIUpdate(d *schema.ResourceData, m interface{}) er
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.RotatedSecretUpdateOpenAI(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update rotated secret", resp, err)

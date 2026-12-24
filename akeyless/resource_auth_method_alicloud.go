@@ -21,6 +21,7 @@ func resourceAuthMethodAliCloud() *schema.Resource {
 			State: resourceAuthMethodAliCloudImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"owner": common.AuthMethodOwnerSchema(),
 			"name": {
 				Type:             schema.TypeString,
 				Required:         true,
@@ -220,6 +221,7 @@ func resourceAuthMethodAliCloudCreate(d *schema.ResourceData, m interface{}) err
 	common.GetAkeylessPtr(&body.ProductType, productType)
 	common.GetAkeylessPtr(&body.UniqueIdentifier, uniqueIdentifier)
 
+	body.Owner = common.AuthMethodOwnerForCreate(d)
 	rOut, resp, err := client.AuthMethodCreateAliCloud(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create auth method", resp, err)
@@ -252,6 +254,9 @@ func resourceAuthMethodAliCloudRead(d *schema.ResourceData, m interface{}) error
 	rOut, res, err := client.AuthMethodGet(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "can't get value", res, err)
+	}
+	if err := d.Set("owner", rOut.GetOwner()); err != nil {
+		return err
 	}
 	if rOut.AccessInfo == nil {
 		d.SetId(path)
@@ -485,6 +490,7 @@ func resourceAuthMethodAliCloudUpdate(d *schema.ResourceData, m interface{}) err
 	common.GetAkeylessPtr(&body.ProductType, productType)
 	common.GetAkeylessPtr(&body.UniqueIdentifier, uniqueIdentifier)
 
+	body.Owner = common.AuthMethodOwnerForUpdate(d)
 	_, resp, err := client.AuthMethodUpdateAliCloud(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update auth method", resp, err)

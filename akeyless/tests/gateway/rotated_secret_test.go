@@ -334,6 +334,8 @@ func TestRotatedSecretCustomResource(t *testing.T) {
 }
 
 func TestRotatedSecretDockerhubResource(t *testing.T) {
+	// The server rejects create since ASM-23282: Docker Hub no longer supports password changes via its API.
+	t.Skip("skipping: Docker Hub rotated secrets can no longer be created")
 
 	testutils.SkipIfNoGateway(t)
 

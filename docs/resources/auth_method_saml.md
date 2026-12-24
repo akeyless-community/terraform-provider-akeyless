@@ -43,8 +43,13 @@ resource "akeyless_auth_method_saml" "saml_auth" {
 - `idp_metadata_url` (String) IDP metadata url
 - `idp_metadata_xml_data` (String) IDP metadata xml data
 - `jwt_ttl` (Number) Creds expiration time in minutes
+- `owner` (String) Auth Method owner (free text, up to 255 characters)
 - `product_type` (Set of String) Choose the relevant product type for the auth method [sm, sra, pm, dp, ca]
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
+- `scim_bearer_access_id` (String) Access ID of the API Key auth method the IdP uses as the SCIM bearer
+- `scim_enabled` (String) Enable SCIM provisioning for this auth method [true/false]
+- `scim_endpoint` (String) Where the IdP reaches the SCIM endpoint [public/private]. public is served by Akeyless, private by your own Akeyless Gateway
+- `scim_gateway_url` (String) URL of the Akeyless Gateway that serves the SCIM endpoint to the IdP, for example https://gateway.example.com:8000. Required for the private endpoint
 - `subclaims_delimiters` (Set of String) A list of additional sub claims delimiters (relevant only for SAML, OIDC, OAuth2/JWT)
 - `use_dedicated_saml_urls` (Boolean) Use dedicated SAML URLs
 
@@ -67,6 +72,8 @@ Optional:
 ## Import
 
 Import is supported using the following syntax:
+
+The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
 terraform import akeyless_auth_method_saml.example /full-auth-method-saml-path/and-name-in-akeyless

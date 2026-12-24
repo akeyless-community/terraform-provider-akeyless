@@ -23,12 +23,20 @@ Anthropic Target resource
 
 - `anthropic_url` (String) Base URL of the Anthropic API
 - `api_key` (String, Sensitive) API key for Anthropic
+- `compliance_key` (String, Sensitive) Optional Compliance key for ISI scanning, next to the API key or the Gateway cloud identity
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
 - `keep_prev_version` (String) Whether to keep previous version [true/false]. If not set, use default according to account settings
 - `key` (String) The name of a key that used to encrypt the target secret value (if empty, the account default protectionKey key will be used)
 - `max_versions` (String) Set the maximum number of versions, limited by the account settings defaults.
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
+- `use_gw_cloud_identity` (Boolean) Use the Gateway's cloud identity (Anthropic Workload Identity Federation) instead of an API key
+- `wif_azure_audience` (String) Identifier URI (api://<app-id>) of the Entra app registration for the Claude API audience, required with the azure source
+- `wif_federation_rule_id` (String) Federation rule ID (fdrl_...), required with use-gw-cloud-identity
+- `wif_identity_token_source` (String) Where the Gateway reads its identity token: file (default), kubernetes, gcp, aws or azure
+- `wif_organization_id` (String) Anthropic organization ID (UUID), required with use-gw-cloud-identity
+- `wif_service_account_id` (String) Claude service account ID (svac_...), required with use-gw-cloud-identity
+- `wif_workspace_id` (String) Workspace ID (wrkspc_...), needed only when the federation rule covers more than one workspace
 
 ### Read-Only
 
@@ -44,5 +52,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

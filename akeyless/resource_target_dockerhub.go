@@ -19,6 +19,7 @@ func resourceDockerhubTarget() *schema.Resource {
 			State: resourceDockerhubTargetImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -84,6 +85,7 @@ func resourceDockerhubTargetCreate(d *schema.ResourceData, m interface{}) error 
 	common.GetAkeylessPtr(&body.Description, description)
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.CreateDockerhubTarget(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("failed to create target", resp, err)
@@ -179,6 +181,7 @@ func resourceDockerhubTargetUpdate(d *schema.ResourceData, m interface{}) error 
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 	common.GetAkeylessPtr(&body.KeepPrevVersion, keepPrevVersion)
 
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.UpdateDockerhubTarget(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("failed to update target", resp, err)

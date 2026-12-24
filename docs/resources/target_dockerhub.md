@@ -21,6 +21,7 @@ Docker Hub Target resource
 
 ### Optional
 
+- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields
 - `description` (String) Description of the object
 - `dockerhub_password` (String, Sensitive) Password for docker repository
 - `dockerhub_username` (String) Username for docker repository
@@ -43,5 +44,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

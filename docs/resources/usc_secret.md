@@ -22,13 +22,14 @@ Universal Secrets Connector secret resource
 
 ### Optional
 
+- `aws_account_id` (String) The AWS account ID that contains the secret. Required when the connector spans multiple account IDs
 - `binary_value` (Boolean) Use this option if the universal secrets value is a base64 encoded binary
 - `description` (String) Description of the universal secrets
 - `force_delete` (Boolean) Force delete objects that are soft deleted by default (relevant only for Azure target)
 - `namespace` (String) The namespace (relevant for Hashi vault target)
 - `object_type` (String) Either secret or certificate (Relevant only for Azure KV targets)
 - `pfx_password` (String, Sensitive) Optional, the passphrase that protects the private key within the pfx certificate (Relevant only for Azure KV certificates)
-- `region` (String) Optional, create secret in a specific region (GCP only). If empty, a global secret will be created (provider default).
+- `region` (String) AWS Organization scope region or GCP regional secret location. GCP creates a global secret when empty
 - `remote_secret_activation_date` (String) Activation date for the secret on the remote endpoint, in UTC format: YYYY-MM-DDTHH:MM:SSZ
 - `remote_secret_expires` (String) Expiration time for the secret on the remote endpoint, in UTC format: YYYY-MM-DDTHH:MM:SSZ
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
@@ -52,5 +53,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

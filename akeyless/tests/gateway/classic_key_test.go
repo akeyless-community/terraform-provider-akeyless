@@ -1,10 +1,15 @@
 package gateway
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
+	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
+	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/common"
 	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/tests/testutils"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	"github.com/stretchr/testify/require"
 )
 
 func TestClassicKey(t *testing.T) {
@@ -218,4 +223,147 @@ func TestPkiResourceWithLocalGw(t *testing.T) {
 	`, name, itemPath, keyPath)
 
 	testutils.TestItemResource(t, providerFactories, itemPath, config, configUpdate)
+}
+
+func TestPkiResourceWithLocalGwScep(t *testing.T) {
+	testutils.SkipIfNoGateway(t)
+
+	// scep requires a DFC RSA 2048 or 4096 signer key whose certificate is not a self-signed root
+	// and includes the parent chain, so the signer is the intermediate key of a generated CA chain
+	keyPath := createCaChainForScep(t, testPath("test-ca-chain-for-pki-scep"))
+
+	name := "test-pki-resource-scep"
+	itemPath := testPath(name)
+	resourceName := "akeyless_pki_cert_issuer." + name
+
+	config := fmt.Sprintf(`
+		resource "akeyless_pki_cert_issuer" "%v" {
+			name 					= "%v"
+			signer_key_name 		= "%v"
+			ttl                   	= "8760h"
+			gw_cluster_url 			= "http://localhost:8000"
+			allow_any_name        	= true
+			create_private_crl	 	= true
+			enable_scep 			= true
+			scep_challenge_type 	= "static"
+			scep_password 			= "scep-challenge-password-1"
+		}
+	`, name, itemPath, keyPath)
+
+	configUpdate := fmt.Sprintf(`
+		resource "akeyless_pki_cert_issuer" "%v" {
+			name 					= "%v"
+			signer_key_name 		= "%v"
+			ttl                   	= "8760h"
+			gw_cluster_url 			= "http://localhost:8000"
+			allow_any_name        	= true
+			create_private_crl	 	= false
+			enable_scep 			= false
+			scep_challenge_type 	= "static"
+		}
+	`, name, itemPath, keyPath)
+
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					testutils.CheckItemExistsRemotely(itemPath),
+					resource.TestCheckResourceAttr(resourceName, "enable_scep", "true"),
+					resource.TestCheckResourceAttr(resourceName, "scep_challenge_type", "static"),
+				),
+			},
+			{
+				Config: configUpdate,
+				Check: resource.ComposeTestCheckFunc(
+					testutils.CheckItemExistsRemotely(itemPath),
+					resource.TestCheckResourceAttr(resourceName, "enable_scep", "false"),
+					resource.TestCheckResourceAttr(resourceName, "scep_challenge_type", "static"),
+				),
+			},
+		},
+	})
+}
+
+// createCaChainForScep returns a DFC RSA 2048 key whose certificate is a pathLen 0 intermediate CA,
+// with DigitalSignature, KeyEncipherment, CertSign and CRLSign key usages,
+// with the parent chain, as a SCEP signer requires. It follows the server's own test setup:
+// a root CA, a CA parent issuer on the root key, then an intermediate CA from that parent.
+func createCaChainForScep(t *testing.T, chainName string) string {
+	client, token := testutils.PrepareClient(t)
+	ctx := context.Background()
+
+	caBody := akeyless_api.GenerateCA{
+		PkiChainName:   chainName,
+		AllowedDomains: "scep-leaf.test",
+		Ttl:            "1d",
+		Token:          &token,
+	}
+	common.GetAkeylessPtr(&caBody.Alg, "RSA4096")
+	common.GetAkeylessPtr(&caBody.KeyType, "dfc")
+	common.GetAkeylessPtr(&caBody.MaxPathLen, 1)
+	common.GetAkeylessPtr(&caBody.ExtendedKeyUsage, "serverauth,clientauth")
+	common.GetAkeylessPtr(&caBody.SplitLevel, 2)
+
+	caOut, res, err := client.GenerateCA(ctx).Body(caBody).Execute()
+	if err != nil {
+		require.Fail(t, common.HandleError("can't generate ca chain for test", res, err).Error())
+	}
+	t.Cleanup(func() {
+		for _, name := range []string{
+			caOut.GetIntermediateCertificateName(),
+			caOut.GetIntermediateIssuerName(),
+			caOut.GetIntermediateKeyName(),
+			caOut.GetRootCertificateName(),
+			caOut.GetRootIssuerName(),
+			caOut.GetRootKeyName(),
+		} {
+			if name != "" {
+				testutils.DeleteItemIfExists(t, name)
+			}
+		}
+	})
+
+	parentName := chainName + "-parent"
+	parentBody := akeyless_api.CreatePKICertIssuer{
+		Name:  parentName,
+		Ttl:   "1d",
+		Token: &token,
+	}
+	common.GetAkeylessPtr(&parentBody.SignerKeyName, caOut.GetRootKeyName())
+	common.GetAkeylessPtr(&parentBody.AllowedDomains, "issued.example")
+	common.GetAkeylessPtr(&parentBody.KeyUsage, "DigitalSignature,KeyEncipherment,CRLSign,KeyCertSign")
+	common.GetAkeylessPtr(&parentBody.IsCa, true)
+	common.GetAkeylessPtr(&parentBody.MaxPathLen, 1)
+	_, res, err = client.CreatePKICertIssuer(ctx).Body(parentBody).Execute()
+	if err != nil {
+		require.Fail(t, common.HandleError("can't create parent ca issuer for test", res, err).Error())
+	}
+	t.Cleanup(func() { testutils.DeleteItemIfExists(t, parentName) })
+
+	intermediateBody := akeyless_api.GenerateIntermediateCA{
+		Name:  chainName + "-intermediate",
+		Token: &token,
+	}
+	common.GetAkeylessPtr(&intermediateBody.ParentCaName, parentName)
+	common.GetAkeylessPtr(&intermediateBody.Ttl, "12h")
+	common.GetAkeylessPtr(&intermediateBody.AllowedDomains, "scep-leaf.test")
+	common.GetAkeylessPtr(&intermediateBody.Alg, "RSA2048")
+	common.GetAkeylessPtr(&intermediateBody.ExtendedKeyUsage, "serverauth,clientauth")
+	common.GetAkeylessPtr(&intermediateBody.CommonName, "issued.example")
+	common.GetAkeylessPtr(&intermediateBody.SplitLevel, 2)
+	intermediateOut, res, err := client.GenerateIntermediateCA(ctx).Body(intermediateBody).Execute()
+	if err != nil {
+		require.Fail(t, common.HandleError("can't generate intermediate ca for test", res, err).Error())
+	}
+	t.Cleanup(func() {
+		for _, name := range []string{intermediateOut.GetIssuerName(), intermediateOut.GetKeyName()} {
+			if name != "" {
+				testutils.DeleteItemIfExists(t, name)
+			}
+		}
+	})
+
+	return intermediateOut.GetKeyName()
 }

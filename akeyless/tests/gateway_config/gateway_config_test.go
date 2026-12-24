@@ -81,6 +81,7 @@ func TestGatewayUpdateCache(t *testing.T) {
 			enable_proactive   		= "true"
 			minimum_fetch_interval 	= "6"
 			backup_interval 		= "2"
+			cache_item_metadata 	= "true"
 		}
 	`, name)
 
@@ -91,6 +92,7 @@ func TestGatewayUpdateCache(t *testing.T) {
 			enable_proactive   		= "false"
 			minimum_fetch_interval 	= "5"
 			backup_interval 		= "1"
+			cache_item_metadata 	= "false"
 		}
 	`, name)
 
@@ -177,6 +179,33 @@ func TestGatewayUpdateRemoteAccess(t *testing.T) {
 			kexalgs 				 = "curve25519-sha256"
 			hide_session_recording 	 = "true"
 			keyboard_layout 		 = "en-gb-qwerty"
+		}
+	`, name)
+
+		testutils.TestGatewayConfigResource(t, providerFactories, config, configUpdate)
+	})
+
+	t.Run("ssh session settings", func(t *testing.T) {
+		config := fmt.Sprintf(`
+		resource "akeyless_gateway_remote_access" "%v" {
+			allow_agent_forwarding = "true"
+			allow_port_forwarding  = "true"
+			capture_keystrokes     = "true"
+			capture_output         = "false"
+			mask_secrets           = "false"
+			mask_patterns          = ["token=[a-z0-9]+", "pass=[a-z0-9]+"]
+			allowed_access_ids     = ["p-allowed1test", "p-allowed2test"]
+			blocked_access_ids     = ["p-blocked1test"]
+		}
+	`, name)
+
+		configUpdate := fmt.Sprintf(`
+		resource "akeyless_gateway_remote_access" "%v" {
+			allow_agent_forwarding = "false"
+			allow_port_forwarding  = "false"
+			capture_keystrokes     = "false"
+			capture_output         = "true"
+			mask_secrets           = "true"
 		}
 	`, name)
 

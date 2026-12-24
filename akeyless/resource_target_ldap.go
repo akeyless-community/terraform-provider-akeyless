@@ -19,6 +19,7 @@ func resourceLdapTarget() *schema.Resource {
 			State: resourceLdapTargetImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -40,6 +41,11 @@ func resourceLdapTarget() *schema.Resource {
 				Required:    true,
 				Sensitive:   true,
 				Description: "Bind DN Password",
+			},
+			"username": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Username returned for Rotated Secrets. Use the format required by your application, such as sAMAccountName, with or without the domain.",
 			},
 			"ldap_ca_cert": {
 				Type:        schema.TypeString,
@@ -93,6 +99,7 @@ func resourceLdapTargetCreate(d *schema.ResourceData, m interface{}) error {
 	bindDn := d.Get("bind_dn").(string)
 	bindDnPassword := d.Get("bind_dn_password").(string)
 	ldapCaCert := d.Get("ldap_ca_cert").(string)
+	username := d.Get("username").(string)
 	serverType := d.Get("server_type").(string)
 	tokenExpiration := d.Get("token_expiration").(string)
 	key := d.Get("key").(string)
@@ -107,12 +114,14 @@ func resourceLdapTargetCreate(d *schema.ResourceData, m interface{}) error {
 		Token:          &token,
 	}
 	common.GetAkeylessPtr(&body.LdapCaCert, ldapCaCert)
+	common.GetAkeylessPtr(&body.Username, username)
 	common.GetAkeylessPtr(&body.ServerType, serverType)
 	common.GetAkeylessPtr(&body.TokenExpiration, tokenExpiration)
 	common.GetAkeylessPtr(&body.Key, key)
 	common.GetAkeylessPtr(&body.Description, description)
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.CreateldapTarget(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("failed to create target", resp, err)
@@ -170,6 +179,12 @@ func resourceLdapTargetRead(d *schema.ResourceData, m interface{}) error {
 					return err
 				}
 			}
+			if targetDetails.LdapTargetDetails.LdapUsername != nil {
+				err := d.Set("username", *targetDetails.LdapTargetDetails.LdapUsername)
+				if err != nil {
+					return err
+				}
+			}
 			// Note: ServerType and TokenExpiration may not be returned by the API
 		}
 	}
@@ -207,6 +222,7 @@ func resourceLdapTargetUpdate(d *schema.ResourceData, m interface{}) error {
 	bindDn := d.Get("bind_dn").(string)
 	bindDnPassword := d.Get("bind_dn_password").(string)
 	ldapCaCert := d.Get("ldap_ca_cert").(string)
+	username := d.Get("username").(string)
 	serverType := d.Get("server_type").(string)
 	tokenExpiration := d.Get("token_expiration").(string)
 	key := d.Get("key").(string)
@@ -222,6 +238,7 @@ func resourceLdapTargetUpdate(d *schema.ResourceData, m interface{}) error {
 		Token:          &token,
 	}
 	common.GetAkeylessPtr(&body.LdapCaCert, ldapCaCert)
+	common.GetAkeylessPtr(&body.Username, username)
 	common.GetAkeylessPtr(&body.ServerType, serverType)
 	common.GetAkeylessPtr(&body.TokenExpiration, tokenExpiration)
 	common.GetAkeylessPtr(&body.Key, key)
@@ -229,6 +246,7 @@ func resourceLdapTargetUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 	common.GetAkeylessPtr(&body.KeepPrevVersion, keepPrevVersion)
 
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.UpdateLdapTarget(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("failed to update target", resp, err)

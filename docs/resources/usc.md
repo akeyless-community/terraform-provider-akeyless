@@ -22,6 +22,7 @@ Universal Secrets Connector resource
 
 ### Optional
 
+- `aws_organization_id` (String) The AWS Organization ID to use for a multi-account connector. Requires a target in the AWS Management Account or a delegated administrator account
 - `azure_kv_name` (String) Azure Key Vault name (Relevant only for Azure targets)
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the Universal Secrets Connector
@@ -51,5 +52,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

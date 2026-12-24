@@ -269,3 +269,100 @@ func TestUscResourceGcpScopeRead(t *testing.T) {
 		},
 	})
 }
+
+func TestUscResourceAwsOrganizationValidation(t *testing.T) {
+	testutils.SkipIfNoGateway(t)
+	testutils.SkipIfNoVault(t)
+
+	targetPath := testPath("test-target-hashi-aws-org")
+	testutils.CreateTargetByType(t, targetPath, "hashi_target_details", map[string]any{
+		"vault_url":        HashiVaultUrl,
+		"vault_token":      HashiVaultToken,
+		"vault_namespaces": "",
+	})
+	defer testutils.DeleteTarget(t, targetPath)
+
+	config := fmt.Sprintf(`
+		resource "akeyless_usc" "aws_org" {
+			name                = "%v"
+			target_to_associate = "%v"
+			aws_organization_id = "o-abcdefghij"
+		}
+	`, testPath("test-usc-aws-org"), targetPath)
+
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:      config,
+				ExpectError: regexp.MustCompile("aws_organization_id is supported only for AWS targets"),
+			},
+		},
+	})
+}
+
+func TestUscSecretResourceAwsOrganization(t *testing.T) {
+	t.Skip("skipping: requires an AWS target in an AWS Organization management account and a member account; verified manually")
+	testutils.SkipIfNoGateway(t)
+
+	targetPath := testPath("test-target-aws-usc-org")
+	uscName := "aws_org"
+	uscPath := testPath("test-usc-aws-org-secret")
+	awsOrganizationId := "o-abcdefghij"
+	awsAccountId := "123456789012"
+	region := "us-east-2"
+
+	config := fmt.Sprintf(`
+		resource "akeyless_usc" "%[1]s" {
+			name                = "%[2]s"
+			target_to_associate = "%[3]s"
+			aws_organization_id = "%[4]s"
+		}
+
+		resource "akeyless_usc_secret" "%[1]s" {
+			usc_name       = akeyless_usc.%[1]s.name
+			secret_name    = "test-usc-aws-org-secret"
+			value          = "value1"
+			aws_account_id = "%[5]s"
+			region         = "%[6]s"
+		}
+	`, uscName, uscPath, targetPath, awsOrganizationId, awsAccountId, region)
+
+	configUpdate := fmt.Sprintf(`
+		resource "akeyless_usc" "%[1]s" {
+			name                = "%[2]s"
+			target_to_associate = "%[3]s"
+			aws_organization_id = "%[4]s"
+		}
+
+		resource "akeyless_usc_secret" "%[1]s" {
+			usc_name       = akeyless_usc.%[1]s.name
+			secret_name    = "test-usc-aws-org-secret"
+			value          = "value2"
+			aws_account_id = "%[5]s"
+			region         = "%[6]s"
+		}
+	`, uscName, uscPath, targetPath, awsOrganizationId, awsAccountId, region)
+
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("akeyless_usc."+uscName, "aws_organization_id", awsOrganizationId),
+					resource.TestCheckResourceAttrSet("akeyless_usc_secret."+uscName, "secret_id"),
+					resource.TestCheckResourceAttr("akeyless_usc_secret."+uscName, "value", "value1"),
+				),
+			},
+			{
+				Config: configUpdate,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("akeyless_usc_secret."+uscName, "value", "value2"),
+					resource.TestCheckResourceAttr("akeyless_usc_secret."+uscName, "aws_account_id", awsAccountId),
+					resource.TestCheckResourceAttr("akeyless_usc_secret."+uscName, "region", region),
+				),
+			},
+		},
+	})
+}

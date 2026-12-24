@@ -87,6 +87,35 @@ func resourceDigicertTarget() *schema.Resource {
 				Description:      "Timeout for challenge validation",
 				Default:          "5m",
 			},
+			"dns_propagation_wait": {
+				Type:             schema.TypeString,
+				Optional:         true,
+				DiffSuppressFunc: common.DiffSuppressDuration,
+				Description:      "Fixed wait after TXT publish (e.g. 30s, 2m). If omitted with pre-check on, no extra sleep (polling only). If omitted with dns_skip_precheck, gateway uses 30s. DNS challenge only",
+			},
+			"dns_resolvers": {
+				Type:        schema.TypeList,
+				Optional:    true,
+				Description: "Custom DNS resolvers (ip:port) for DNS-01. If omitted, Lego uses /etc/resolv.conf or Google Public DNS. DNS challenge only",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+			"dns_skip_precheck": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Skip DNS TXT pre-check before CA validation. If dns_propagation_wait is omitted and this flag is set, gateway waits 30s before CA validation. DNS challenge only",
+			},
+			"dns_timeout": {
+				Type:             schema.TypeString,
+				Optional:         true,
+				DiffSuppressFunc: common.DiffSuppressDuration,
+				Description:      "Per-query DNS lookup timeout during pre-check (e.g. 10s), not total poll time. If omitted with pre-check on, Lego library default applies (10s per query on Linux). Ignored when dns_skip_precheck is set. DNS challenge only",
+			},
+			"cert_central_api_key": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Sensitive:   true,
+				Description: "DigiCert CertCentral API key. Optional - when set, certificate renewal reissues the existing DigiCert order instead of placing a new (billable) order. DNS challenge and production endpoints only",
+			},
 			"description": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -136,6 +165,11 @@ func resourceDigicertTargetCreate(d *schema.ResourceData, m interface{}) error {
 	dnsZone := d.Get("dns_zone").(string)
 	resourceGroup := d.Get("resource_group").(string)
 	timeout := d.Get("timeout").(string)
+	dnsPropagationWait := d.Get("dns_propagation_wait").(string)
+	dnsResolvers := common.ExpandStringList(d.Get("dns_resolvers").([]interface{}))
+	dnsSkipPrecheck := d.Get("dns_skip_precheck").(bool)
+	dnsTimeout := d.Get("dns_timeout").(string)
+	certCentralApiKey := d.Get("cert_central_api_key").(string)
 	description := d.Get("description").(string)
 	key := d.Get("key").(string)
 	maxVersions := d.Get("max_versions").(string)
@@ -156,6 +190,11 @@ func resourceDigicertTargetCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.DnsZone, dnsZone)
 	common.GetAkeylessPtr(&body.ResourceGroup, resourceGroup)
 	common.GetAkeylessPtr(&body.Timeout, timeout)
+	common.GetAkeylessPtr(&body.DnsPropagationWait, dnsPropagationWait)
+	common.GetAkeylessPtr(&body.DnsResolvers, dnsResolvers)
+	common.GetAkeylessPtr(&body.DnsSkipPrecheck, dnsSkipPrecheck)
+	common.GetAkeylessPtr(&body.DnsTimeout, dnsTimeout)
+	common.GetAkeylessPtr(&body.CertCentralApiKey, certCentralApiKey)
 	common.GetAkeylessPtr(&body.Description, description)
 	common.GetAkeylessPtr(&body.Key, key)
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
@@ -260,6 +299,36 @@ func resourceDigicertTargetRead(d *schema.ResourceData, m interface{}) error {
 				return err
 			}
 		}
+		if details.DnsPropagationWait != nil {
+			err = d.Set("dns_propagation_wait", common.ConvertNanoSecondsIntoDurationString(*details.DnsPropagationWait))
+			if err != nil {
+				return err
+			}
+		}
+		if details.DnsResolvers != nil {
+			err = d.Set("dns_resolvers", details.DnsResolvers)
+			if err != nil {
+				return err
+			}
+		}
+		if details.DnsSkipPrecheck != nil {
+			err = d.Set("dns_skip_precheck", *details.DnsSkipPrecheck)
+			if err != nil {
+				return err
+			}
+		}
+		if details.DnsTimeout != nil {
+			err = d.Set("dns_timeout", common.ConvertNanoSecondsIntoDurationString(*details.DnsTimeout))
+			if err != nil {
+				return err
+			}
+		}
+		if details.CertCentralApiKey != nil {
+			err = d.Set("cert_central_api_key", *details.CertCentralApiKey)
+			if err != nil {
+				return err
+			}
+		}
 	}
 
 	if rOut.Target != nil {
@@ -306,6 +375,11 @@ func resourceDigicertTargetUpdate(d *schema.ResourceData, m interface{}) error {
 	dnsZone := d.Get("dns_zone").(string)
 	resourceGroup := d.Get("resource_group").(string)
 	timeout := d.Get("timeout").(string)
+	dnsPropagationWait := d.Get("dns_propagation_wait").(string)
+	dnsResolvers := common.ExpandStringList(d.Get("dns_resolvers").([]interface{}))
+	dnsSkipPrecheck := d.Get("dns_skip_precheck").(bool)
+	dnsTimeout := d.Get("dns_timeout").(string)
+	certCentralApiKey := d.Get("cert_central_api_key").(string)
 	description := d.Get("description").(string)
 	key := d.Get("key").(string)
 	maxVersions := d.Get("max_versions").(string)
@@ -327,6 +401,11 @@ func resourceDigicertTargetUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.DnsZone, dnsZone)
 	common.GetAkeylessPtr(&body.ResourceGroup, resourceGroup)
 	common.GetAkeylessPtr(&body.Timeout, timeout)
+	common.GetAkeylessPtr(&body.DnsPropagationWait, dnsPropagationWait)
+	common.GetAkeylessPtr(&body.DnsResolvers, dnsResolvers)
+	common.GetAkeylessPtr(&body.DnsSkipPrecheck, dnsSkipPrecheck)
+	common.GetAkeylessPtr(&body.DnsTimeout, dnsTimeout)
+	common.GetAkeylessPtr(&body.CertCentralApiKey, certCentralApiKey)
 	common.GetAkeylessPtr(&body.Description, description)
 	common.GetAkeylessPtr(&body.Key, key)
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)

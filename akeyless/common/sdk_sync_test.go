@@ -1,0 +1,134 @@
+package common
+
+import (
+	"context"
+	"testing"
+
+	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/stretchr/testify/require"
+)
+
+func sdkSyncTestResource() *schema.Resource {
+	s := map[string]*schema.Schema{
+		"custom_field":                        CustomFieldSchema(),
+		"owner":                               AuthMethodOwnerSchema(),
+		"secure_access_allow_port_forwarding": {Type: schema.TypeBool, Optional: true},
+		"secure_access_allow_port_forwading":  {Type: schema.TypeBool, Optional: true},
+	}
+	AddScimSchema(s)
+	return &schema.Resource{Schema: s}
+}
+
+// stored returns resource data whose state holds attrs and has no pending change.
+func stored(attrs map[string]string) *schema.ResourceData {
+	return sdkSyncTestResource().Data(&terraform.InstanceState{ID: "x", Attributes: attrs})
+}
+
+// planned returns resource data for an update from the state attrs to the config cfg,
+// like Terraform passes to Update.
+func planned(t *testing.T, attrs map[string]string, cfg map[string]interface{}) *schema.ResourceData {
+	r := sdkSyncTestResource()
+	state := &terraform.InstanceState{ID: "x", Attributes: attrs}
+	diff, err := r.SimpleDiff(context.Background(), state, terraform.NewResourceConfigRaw(cfg), nil)
+	require.NoError(t, err)
+	d, err := schema.InternalMap(r.Schema).Data(state, diff)
+	require.NoError(t, err)
+	return d
+}
+
+func TestCustomField_CreateSendsOnlyWhenSet(t *testing.T) {
+	d := sdkSyncTestResource().Data(nil)
+	require.Nil(t, CustomFieldForCreate(d))
+
+	require.NoError(t, d.Set("custom_field", map[string]interface{}{"otpauth": "seed"}))
+	require.Equal(t, &map[string]string{"otpauth": "seed"}, CustomFieldForCreate(d))
+}
+
+func TestCustomField_UpdateSendsOnlyOnChange(t *testing.T) {
+	state := map[string]string{"custom_field.%": "1", "custom_field.otpauth": "seed"}
+	d := planned(t, state, map[string]interface{}{"custom_field": map[string]interface{}{"otpauth": "seed"}})
+	require.Nil(t, CustomFieldForUpdate(d), "unchanged fields are not sent")
+
+	d = planned(t, state, map[string]interface{}{"custom_field": map[string]interface{}{"otpauth": "new"}})
+	require.Equal(t, &map[string]string{"otpauth": "new"}, CustomFieldForUpdate(d))
+
+	// Removing every field sends an empty map, which clears them on the server.
+	d = planned(t, state, map[string]interface{}{})
+	require.Equal(t, &map[string]string{}, CustomFieldForUpdate(d))
+}
+
+func TestAuthMethodOwner(t *testing.T) {
+	d := sdkSyncTestResource().Data(nil)
+	require.Nil(t, AuthMethodOwnerForCreate(d))
+
+	state := map[string]string{"owner": "team-a"}
+	d = planned(t, state, map[string]interface{}{"owner": "team-a"})
+	require.Nil(t, AuthMethodOwnerForUpdate(d), "unchanged owner is not sent")
+
+	// Removing the owner sends an empty value, which clears it on the server.
+	d = planned(t, state, map[string]interface{}{})
+	owner := AuthMethodOwnerForUpdate(d)
+	require.NotNil(t, owner)
+	require.Equal(t, "", *owner)
+}
+
+func TestPortForwarding_EitherSpelling(t *testing.T) {
+	d := stored(map[string]string{"secure_access_allow_port_forwading": "true"})
+	require.True(t, PortForwardingFromConfig(d))
+
+	d = stored(map[string]string{"secure_access_allow_port_forwarding": "true"})
+	require.True(t, PortForwardingFromConfig(d))
+}
+
+func TestPortForwarding_ReadKeepsConfiguredSpelling(t *testing.T) {
+	// The new spelling is configured: only it gets the value, so the old one shows no diff.
+	d := stored(map[string]string{"secure_access_allow_port_forwarding": "true"})
+	require.NoError(t, setPortForwarding(d, true))
+	require.Equal(t, false, d.Get("secure_access_allow_port_forwading"))
+
+	// Neither is configured (e.g. import): both get the value.
+	d = stored(map[string]string{})
+	require.NoError(t, setPortForwarding(d, true))
+	require.Equal(t, true, d.Get("secure_access_allow_port_forwarding"))
+	require.Equal(t, true, d.Get("secure_access_allow_port_forwading"))
+}
+
+func TestSetScim(t *testing.T) {
+	d := sdkSyncTestResource().Data(nil)
+	require.NoError(t, SetScim(d, &akeyless_api.ScimSettings{
+		Enabled:        akeyless_api.PtrBool(true),
+		Endpoint:       akeyless_api.PtrString("private"),
+		GatewayUrl:     akeyless_api.PtrString("https://gw.example.com:8000"),
+		BearerAccessId: akeyless_api.PtrString("p-bearer"),
+	}))
+	require.Equal(t, "true", d.Get("scim_enabled"))
+	require.Equal(t, "private", d.Get("scim_endpoint"))
+	require.Equal(t, "https://gw.example.com:8000", d.Get("scim_gateway_url"))
+	require.Equal(t, "p-bearer", d.Get("scim_bearer_access_id"))
+
+	require.NoError(t, SetScim(d, nil), "no SCIM settings leaves the state as is")
+}
+
+func TestGetTargetName_SkipsKeyProvisioning(t *testing.T) {
+	assocs := []akeyless_api.ItemTargetAssociation{
+		{TargetName: akeyless_api.PtrString("/rotation-target"), TargetType: akeyless_api.PtrString("ssh")},
+		{TargetName: akeyless_api.PtrString("/push-target"), TargetType: akeyless_api.PtrString("linked"),
+			Attributes: &map[string]string{"ssh_key_provisioning": "true"}},
+	}
+	require.Equal(t, "/rotation-target", GetTargetName(assocs))
+	require.Equal(t, "ssh", GetTargetType(assocs))
+}
+
+func TestGetAkeylessPtr_NullableBool(t *testing.T) {
+	var body akeyless_api.CreateSecret
+	require.NotPanics(t, func() { GetAkeylessPtr(&body.AraEnabled, true) })
+	require.True(t, body.AraEnabled.IsSet())
+	require.Equal(t, true, *body.AraEnabled.Get())
+
+	// false is sent too, like the **bool case.
+	GetAkeylessPtr(&body.EnableAiQuorum, false)
+	require.True(t, body.EnableAiQuorum.IsSet())
+	require.Equal(t, false, *body.EnableAiQuorum.Get())
+}

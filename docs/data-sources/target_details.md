@@ -46,5 +46,3 @@ Get target details data source
 - `target_type` (String) Target type
 - `value` (Map of String)
 - `with_customer_fragment` (Boolean) Whether the target has customer fragment
-
-

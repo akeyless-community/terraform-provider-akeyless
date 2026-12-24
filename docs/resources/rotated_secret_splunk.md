@@ -23,10 +23,13 @@ Splunk rotated secret resource
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `audience` (String) Token audience for Splunk token creation (required for rotator-type=token)
 - `authentication_credentials` (String) The credentials to connect with use-user-creds/use-target-creds
 - `auto_rotate` (String) Whether to automatically rotate every --rotation-interval days, or disable existing automatic rotation [true/false]
+- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
 - `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
@@ -34,7 +37,7 @@ Splunk rotated secret resource
 - `expiration_date` (String) Token expiration date in YYYY-MM-DD format (relevant only for rotator-type=token when manual rotation is selected)
 - `hec_token` (String, Sensitive) Current Splunk HEC token value to store (relevant only for rotator-type=hec-token)
 - `hec_token_name` (String) Splunk HEC input name to manage (required for rotator-type=hec-token)
-- `hec_token_wo` (String, Sensitive) Current Splunk HEC token value to store (write-only, not stored in state). Requires Terraform 1.11+. Bump hec_token_wo_version to change it.
+- `hec_token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Current Splunk HEC token value to store (write-only, not stored in state). Requires Terraform 1.11+. Bump hec_token_wo_version to change it.
 - `hec_token_wo_version` (Number) Version trigger for hec_token_wo. Increment to update the value.
 - `input_rule` (List of String) Password input rule definitions
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
@@ -51,7 +54,7 @@ Splunk rotated secret resource
 - `rotation_interval` (String) The number of days to wait between every automatic key rotation (1-365)
 - `skip_dry_run` (Boolean) Skip dry run
 - `splunk_token` (String, Sensitive) Current Splunk authentication token to store (relevant only for rotator-type=token)
-- `splunk_token_wo` (String, Sensitive) Current Splunk authentication token to store (write-only, not stored in state). Requires Terraform 1.11+. Bump splunk_token_wo_version to change it.
+- `splunk_token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Current Splunk authentication token to store (write-only, not stored in state). Requires Terraform 1.11+. Bump splunk_token_wo_version to change it.
 - `splunk_token_wo_version` (Number) Version trigger for splunk_token_wo. Increment to update the value.
 - `tags` (Set of String) List of the tags attached to this secret. To specify multiple tags use argument multiple times: -t Tag1 -t Tag2
 - `token_owner` (String) Splunk token owner username (relevant only for rotator-type=token)
@@ -70,5 +73,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

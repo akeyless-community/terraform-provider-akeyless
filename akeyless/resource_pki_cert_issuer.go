@@ -257,6 +257,37 @@ func resourcePKICertIssuer() *schema.Resource {
 				Optional:    true,
 				Description: "OCSP NextUpdate window for OCSP responses (min 10m). Supports s,m,h,d suffix.",
 			},
+			"enable_scep": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Enable SCEP enrollment [true/false]. Disabled by default.",
+			},
+			"scep_challenge_type": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				ForceNew:    true,
+				Description: "SCEP challenge type: static or dynamic. Set at issuer creation and cannot be changed later. Defaults to static if SCEP is enabled at creation without a challenge type.",
+			},
+			"scep_password": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Sensitive:   true,
+				Description: "Challenge password for static SCEP only. Required when enabling static SCEP. If SCEP stays enabled, omit to keep the current password.",
+			},
+			"scep_azure_target": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "Existing target for dynamic SCEP. Required when enabling dynamic SCEP at creation.",
+			},
+			"scep_ra_key_name": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				ForceNew:    true,
+				Description: "Name of an existing RSA RA key for dynamic SCEP. If omitted at creation, a new RA key is generated.",
+			},
 		},
 	}
 }
@@ -314,6 +345,11 @@ func resourcePKICertIssuerCreate(d *schema.ResourceData, m interface{}) error {
 	itemCustomFields := d.Get("item_custom_fields").(map[string]interface{})
 	maxPathLen := int64(d.Get("max_path_len").(int))
 	ocspTtl := d.Get("ocsp_ttl").(string)
+	enableScep := d.Get("enable_scep").(bool)
+	scepChallengeType := d.Get("scep_challenge_type").(string)
+	scepPassword := d.Get("scep_password").(string)
+	scepAzureTarget := d.Get("scep_azure_target").(string)
+	scepRaKeyName := d.Get("scep_ra_key_name").(string)
 
 	body := akeyless_api.CreatePKICertIssuer{
 		Name:  name,
@@ -369,6 +405,11 @@ func resourcePKICertIssuerCreate(d *schema.ResourceData, m interface{}) error {
 	}
 	common.GetAkeylessPtr(&body.MaxPathLen, maxPathLen)
 	common.GetAkeylessPtr(&body.OcspTtl, ocspTtl)
+	body.EnableScep = *akeyless_api.NewNullableBool(&enableScep)
+	common.GetAkeylessPtr(&body.ScepChallengeType, scepChallengeType)
+	common.GetAkeylessPtr(&body.ScepPassword, scepPassword)
+	common.GetAkeylessPtr(&body.ScepAzureTarget, scepAzureTarget)
+	common.GetAkeylessPtr(&body.ScepRaKeyName, scepRaKeyName)
 
 	_, resp, err := client.CreatePKICertIssuer(ctx).Body(body).Execute()
 	if err != nil {
@@ -425,12 +466,28 @@ func resourcePKICertIssuerRead(d *schema.ResourceData, m interface{}) error {
 	if err != nil {
 		return err
 	}
+	if rOut.CertIssuerScepRaKeyName != nil {
+		err := d.Set("scep_ra_key_name", *rOut.CertIssuerScepRaKeyName)
+		if err != nil {
+			return err
+		}
+	}
+	scepChallengeMode := ""
+	if rOut.CertificateIssueDetails != nil && rOut.CertificateIssueDetails.PkiCertIssuerDetails != nil &&
+		rOut.CertificateIssueDetails.PkiCertIssuerDetails.ScepChallengeMode != nil {
+		scepChallengeMode = *rOut.CertificateIssueDetails.PkiCertIssuerDetails.ScepChallengeMode
+	}
 	if rOut.ItemTargetsAssoc != nil {
 		assocs := rOut.ItemTargetsAssoc
 		if len(assocs) > 0 {
 			assoc := assocs[0]
 			if assoc.TargetName != nil {
-				err := d.Set("ca_target", *assoc.TargetName)
+				// a dynamic (intune) SCEP issuer cannot have a CA target, its associated target is the SCEP target
+				targetField := "ca_target"
+				if scepChallengeMode == scepChallengeModeIntune {
+					targetField = "scep_azure_target"
+				}
+				err := d.Set(targetField, *assoc.TargetName)
 				if err != nil {
 					return err
 				}
@@ -683,6 +740,18 @@ func resourcePKICertIssuerRead(d *schema.ResourceData, m interface{}) error {
 					return err
 				}
 			}
+			if pki.ScepEnabled != nil {
+				err := d.Set("enable_scep", *pki.ScepEnabled)
+				if err != nil {
+					return err
+				}
+			}
+			if pki.ScepChallengeMode != nil {
+				err := d.Set("scep_challenge_type", scepChallengeTypeFromMode(*pki.ScepChallengeMode, d.Get("scep_challenge_type").(string)))
+				if err != nil {
+					return err
+				}
+			}
 			if pki.OcspNextUpdate != nil {
 				// Convert seconds to time string format
 				ocspTtlStr := common.SecondsToTimeString(int(*pki.OcspNextUpdate))
@@ -724,6 +793,20 @@ func getAllowedExtraExtensions(currentAee string, aee map[string][]string) (stri
 	}
 
 	return convertMapArrToString(aee)
+}
+
+const (
+	scepChallengeModeIntune  = "intune"
+	scepChallengeTypeDynamic = "dynamic"
+)
+
+// scepChallengeTypeFromMode maps the stored SCEP challenge mode back to the scep-challenge-type input.
+// The server stores the dynamic challenge type as "intune".
+func scepChallengeTypeFromMode(mode, current string) string {
+	if mode == scepChallengeModeIntune && current != scepChallengeModeIntune {
+		return scepChallengeTypeDynamic
+	}
+	return mode
 }
 
 func convertStringToMapArr(str string) (map[string][]string, error) {
@@ -818,6 +901,8 @@ func resourcePKICertIssuerUpdate(d *schema.ResourceData, m interface{}) error {
 	itemCustomFields := d.Get("item_custom_fields").(map[string]interface{})
 	maxPathLen := int64(d.Get("max_path_len").(int))
 	ocspTtl := d.Get("ocsp_ttl").(string)
+	enableScep := d.Get("enable_scep").(bool)
+	scepPassword := d.Get("scep_password").(string)
 
 	body := akeyless_api.UpdatePKICertIssuer{
 		Name:  name,
@@ -883,6 +968,10 @@ func resourcePKICertIssuerUpdate(d *schema.ResourceData, m interface{}) error {
 	}
 	common.GetAkeylessPtr(&body.MaxPathLen, maxPathLen)
 	common.GetAkeylessPtr(&body.OcspTtl, ocspTtl)
+	// omitting enable-scep on update disables enrollment, so it is always sent
+	body.EnableScep = *akeyless_api.NewNullableBool(&enableScep)
+	// omitting scep-password on update keeps the current password
+	common.GetAkeylessPtr(&body.ScepPassword, scepPassword)
 
 	_, resp, err := client.UpdatePKICertIssuer(ctx).Body(body).Execute()
 	if err != nil {

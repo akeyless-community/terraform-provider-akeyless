@@ -20,7 +20,8 @@ func resourceAuthMethodOidc() *schema.Resource {
 		Importer: &schema.ResourceImporter{
 			State: resourceAuthMethodOidcImport,
 		},
-		Schema: map[string]*schema.Schema{
+		Schema: withScim(map[string]*schema.Schema{
+			"owner": common.AuthMethodOwnerSchema(),
 			"name": {
 				Type:             schema.TypeString,
 				Required:         true,
@@ -145,7 +146,7 @@ func resourceAuthMethodOidc() *schema.Resource {
 				Computed:    true,
 				Description: "Auth Method access ID",
 			},
-		},
+		}),
 	}
 }
 
@@ -211,6 +212,10 @@ func resourceAuthMethodOidcCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.ProductType, productType)
 	common.GetAkeylessPtr(&body.SubclaimsDelimiters, subclaimsDelimiters)
 
+	body.Owner = common.AuthMethodOwnerForCreate(d)
+	scim := common.GetScimParams(d)
+	body.ScimEnabled, body.ScimEndpoint = scim.Enabled, scim.Endpoint
+	body.ScimGatewayUrl, body.ScimBearerAccessId = scim.GatewayUrl, scim.BearerAccessId
 	rOut, resp, err := client.AuthMethodCreateOIDC(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create Auth Method", resp, err)
@@ -245,6 +250,14 @@ func resourceAuthMethodOidcRead(d *schema.ResourceData, m interface{}) error {
 	rOut, res, err := client.AuthMethodGet(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "can't get value", res, err)
+	}
+	if rOut.AccessInfo != nil {
+		if err := common.SetScim(d, rOut.AccessInfo.Scim); err != nil {
+			return err
+		}
+	}
+	if err := d.Set("owner", rOut.GetOwner()); err != nil {
+		return err
 	}
 	if rOut.AuthMethodAccessId != nil {
 		err = d.Set("access_id", *rOut.AuthMethodAccessId)
@@ -463,6 +476,10 @@ func resourceAuthMethodOidcUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.ProductType, productType)
 	common.GetAkeylessPtr(&body.SubclaimsDelimiters, subclaimsDelimiters)
 
+	body.Owner = common.AuthMethodOwnerForUpdate(d)
+	scim := common.GetScimParams(d)
+	body.ScimEnabled, body.ScimEndpoint = scim.Enabled, scim.Endpoint
+	body.ScimGatewayUrl, body.ScimBearerAccessId = scim.GatewayUrl, scim.BearerAccessId
 	_, resp, err := client.AuthMethodUpdateOIDC(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update auth method", resp, err)
@@ -509,4 +526,10 @@ func resourceAuthMethodOidcImport(d *schema.ResourceData, m interface{}) ([]*sch
 	}
 
 	return []*schema.ResourceData{d}, nil
+}
+
+// withScim adds the SCIM provisioning fields to a SAML or OIDC auth method schema.
+func withScim(s map[string]*schema.Schema) map[string]*schema.Schema {
+	common.AddScimSchema(s)
+	return s
 }

@@ -26,6 +26,7 @@ Aerospike rotated secret resource
 - `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `authentication_credentials` (String) Authentication credentials
 - `auto_rotate` (String) Automatic rotation
+- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields
 - `delete_protection` (String) Delete protection
 - `description` (String) Description
 - `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
@@ -67,5 +68,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

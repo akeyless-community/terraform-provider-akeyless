@@ -11,11 +11,12 @@ import (
 
 func resourceRotatedSecretDockerHub() *schema.Resource {
 	return &schema.Resource{
-		Description: "Dockerhub rotated secret resource",
-		Create:      resourceRotatedSecretDockerHubCreate,
-		Read:        resourceRotatedSecretDockerHubRead,
-		Update:      resourceRotatedSecretDockerHubUpdate,
-		Delete:      resourceRotatedSecretDockerHubDelete,
+		Description:        "Dockerhub rotated secret resource. Deprecated: use akeyless_dynamic_secret_dockerhub instead",
+		DeprecationMessage: "Docker Hub no longer supports password changes via its API, so new secrets cannot be created. Use akeyless_dynamic_secret_dockerhub instead",
+		Create:             resourceRotatedSecretDockerHubCreate,
+		Read:               resourceRotatedSecretDockerHubRead,
+		Update:             resourceRotatedSecretDockerHubUpdate,
+		Delete:             resourceRotatedSecretDockerHubDelete,
 		Importer: &schema.ResourceImporter{
 			State: resourceRotatedSecretDockerHubImport,
 		},
