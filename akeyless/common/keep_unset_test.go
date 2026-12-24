@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 )
@@ -52,5 +53,20 @@ func TestBase64ForState(t *testing.T) {
 		if got := Base64ForState(c.current, c.text); got != c.want {
 			t.Errorf("Base64ForState(%q, %q) = %q, want %q", c.current, c.text, got, c.want)
 		}
+	}
+}
+
+func TestTargetNameWithoutKeyProvisioning(t *testing.T) {
+	assoc := func(name string, attributes map[string]string) akeyless_api.ItemTargetAssociation {
+		return akeyless_api.ItemTargetAssociation{TargetName: &name, Attributes: &attributes}
+	}
+	assocs := []akeyless_api.ItemTargetAssociation{
+		assoc("/provisioned", map[string]string{"ssh_key_provisioning": "true"}), assoc("/rotated", nil),
+	}
+	if got := GetTargetName(assocs); got != "/rotated" {
+		t.Errorf("GetTargetName = %q, want /rotated", got)
+	}
+	if got := GetTargetName(assocs[:1]); got != "" {
+		t.Errorf("GetTargetName with only a provisioned target = %q, want empty", got)
 	}
 }

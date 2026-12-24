@@ -217,5 +217,17 @@
   "no_resource": {
     "ClmCreateChainOfTrust": "a one-time command that creates several keys and issuers",
     "ClmCreateIntermediateCAIssuer": "a one-time command that creates a key and an issuer"
+  },
+  "only_when": {
+    "alicloud-user-policies": "alicloud-access-mode=ram_user",
+    "alicloud-user-inline-policy": "alicloud-access-mode=ram_user",
+    "alicloud-user-groups": "alicloud-access-mode=ram_user",
+    "alicloud-role-arns": "alicloud-access-mode=assume_role",
+    "alicloud-external-id": "alicloud-access-mode=assume_role",
+    "alicloud-session-policy": "alicloud-access-mode=assume_role",
+    "grace-rotation-timing": "grace-rotation=true"
+  },
+  "defaults": {
+    "resource_rotated_secret_okta.go:authentication-credentials": "use-target-creds"
   }
 }

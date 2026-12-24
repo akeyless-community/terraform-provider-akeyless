@@ -236,10 +236,10 @@ func GetAkeylessPtr(ptr any, val any) {
 
 func GetTargetName(itemTargetsAssoc []akeyless_api.ItemTargetAssociation) string {
 
-	if len(itemTargetsAssoc) == 0 {
+	targets := withoutKeyProvisioning(itemTargetsAssoc)
+	if len(targets) == 0 {
 		return ""
 	}
-	targets := itemTargetsAssoc
 
 	if len(targets) == 1 {
 		if targets[0].TargetName == nil {
@@ -258,10 +258,23 @@ func GetTargetName(itemTargetsAssoc []akeyless_api.ItemTargetAssociation) string
 
 func GetTargetType(itemTargetsAssoc []akeyless_api.ItemTargetAssociation) string {
 
-	if len(itemTargetsAssoc) == 0 {
+	targets := withoutKeyProvisioning(itemTargetsAssoc)
+	if len(targets) == 0 {
 		return ""
 	}
-	return itemTargetsAssoc[0].GetTargetType()
+	return targets[0].GetTargetType()
+}
+
+// withoutKeyProvisioning drops the SSH key provisioning associations of a rotated secret.
+// They are managed by akeyless_rotated_secret_provision, not by the item's target_name.
+func withoutKeyProvisioning(assocs []akeyless_api.ItemTargetAssociation) []akeyless_api.ItemTargetAssociation {
+	out := make([]akeyless_api.ItemTargetAssociation, 0, len(assocs))
+	for _, a := range assocs {
+		if a.GetAttributes()["ssh_key_provisioning"] != "true" {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func GetRotatorUscSync(associatedItems []akeyless_api.ItemUSCSyncAssociation, uscName, remoteSecretName string) (*akeyless_api.UscSyncInfo, bool) {

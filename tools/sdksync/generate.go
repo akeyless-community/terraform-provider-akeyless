@@ -310,6 +310,10 @@ func (g *generator) field(s *source, x gap) ([]edit, string) {
 			cond := "ok"
 			if req == x.Update {
 				cond = "ok || d.HasChange(" + strconv.Quote(key) + ")"
+				if when, found := pick(g.rules.OnlyWhen, x); found {
+					other, value, _ := strings.Cut(when, "=")
+					cond = fmt.Sprintf("(%s) && common.Applies(d, %q, %q, %q)", cond, key, strings.ReplaceAll(other, "-", "_"), value)
+				}
 			}
 			code = fmt.Sprintf("if v, ok := d.GetOk(%q); %s {\n%s\n}\n", key, cond, k.send(target, "v"))
 		}
@@ -356,12 +360,21 @@ func (g *generator) field(s *source, x gap) ([]edit, string) {
 	if secret {
 		entry += "Sensitive: true,\n"
 	}
-	entry += fmt.Sprintf("Description: %q,\n", doc+". If omitted, the stored value is kept")
+	// a default would change the items that exist already, so only new resources can have one
+	def, hasDefault := pick(g.rules.Defaults, x)
+	hasDefault = hasDefault && fresh
+	if !hasDefault {
+		doc += ". If omitted, the stored value is kept"
+	}
+	entry += fmt.Sprintf("Description: %q,\n", doc)
 	if k.elem != "" {
 		entry += "Elem: " + k.elem + ",\n"
 	}
 	if immutable {
 		entry += "ForceNew: true,\n"
+	}
+	if hasDefault {
+		return append(edits, s.schemaEnd(fields, entry+fmt.Sprintf("Default: %q,\n},\n", def))), ""
 	}
 	keep := "KeepWhenUnset"
 	if c, _ := pick(g.rules.Convert, x); c == "nanoseconds" {

@@ -38,6 +38,8 @@ type rules struct {
 	Skip            map[string]string            `json:"skip"`
 	ReadWith        map[string]string            `json:"read_with"`
 	SendOnChange    map[string][]string          `json:"send_on_change"`
+	OnlyWhen        map[string]string            `json:"only_when"`
+	Defaults        map[string]string            `json:"defaults"`
 	Families        map[string]family            `json:"families"`
 	Names           map[string]string            `json:"names"`
 	NoResource      map[string]string            `json:"no_resource"`

@@ -65,6 +65,16 @@ func SetTextFromSecretValue(d *schema.ResourceData, field string, value any, nam
 	return nil
 }
 
+// Applies tells whether a field that only matters when another field has some value should be sent. A field
+// that the config sets is always sent, so the server can refuse it. One that is only kept from the state is not.
+func Applies(d *schema.ResourceData, field, other, value string) bool {
+	config := d.GetRawConfig()
+	if config.IsKnown() && !config.IsNull() && !config.GetAttr(field).IsNull() {
+		return true
+	}
+	return d.Get(other).(string) == value
+}
+
 // ConfiguredBool returns a bool and whether the config sets it, so that false is not taken for unset.
 func ConfiguredBool(d *schema.ResourceData, field string) (value, set bool) {
 	config := d.GetRawConfig()
