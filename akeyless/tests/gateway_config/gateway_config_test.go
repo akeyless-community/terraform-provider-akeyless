@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/tests/testutils"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
 func TestGatewayAllowedAccess(t *testing.T) {
@@ -431,6 +432,54 @@ func TestK8sAuthConfig(t *testing.T) {
 	`, testPath("k8s_auth_am"), name, testPath(name), rsaKeyB64, dummyJWT)
 
 	testutils.TestGatewayConfigResource(t, providerFactories, config, configUpdate)
+}
+
+func TestK8sAuthConfigTLSServerName(t *testing.T) {
+	testutils.SkipIfNoGateway(t)
+
+	name := "test_k8s_auth_tls_name"
+	res := "akeyless_k8s_auth_config." + name
+	data := "data.akeyless_k8s_auth_config.read"
+
+	rsaKeyB64 := testutils.GenerateKey(2048)
+	dummyJWT := "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwic3ViIjoic3lzdGVtOnNlcnZpY2VhY2NvdW50OmRlZmF1bHQ6ZGVmYXVsdCJ9.dGVzdHNpZ25hdHVyZQ"
+
+	config := func(tlsServerName string) string {
+		return fmt.Sprintf(`
+		resource "akeyless_auth_method_api_key" "k8s_auth_am_tls" {
+			name = "%v"
+		}
+		resource "akeyless_k8s_auth_config" "%v" {
+			name                      = "%v"
+			access_id                 = akeyless_auth_method_api_key.k8s_auth_am_tls.access_id
+			signing_key               = "%v"
+			k8s_host                  = "https://k8s-api.example.com:6443"
+			k8s_ca_cert               = "dGVzdA=="
+			token_reviewer_jwt        = "%v"
+			disable_issuer_validation = "true"
+			%v
+		}
+		data "akeyless_k8s_auth_config" "read" {
+			name       = akeyless_k8s_auth_config.%v.name
+			depends_on = [akeyless_k8s_auth_config.%v]
+		}
+	`, testPath("k8s_auth_am_tls"), name, testPath(name), rsaKeyB64, dummyJWT, tlsServerName, name, name)
+	}
+	check := func(want string) resource.TestCheckFunc {
+		return resource.ComposeTestCheckFunc(
+			resource.TestCheckResourceAttr(res, "k8s_tls_server_name", want),
+			resource.TestCheckResourceAttr(data, "k8s_tls_server_name", want),
+		)
+	}
+
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		Steps: []resource.TestStep{
+			{Config: config(`k8s_tls_server_name = "kubernetes"`), Check: check("kubernetes")},
+			{Config: config(`k8s_tls_server_name = "kube.test"`), Check: check("kube.test")},
+			{Config: config(""), Check: check("")}, // removing the attribute clears it
+		},
+	})
 }
 
 func TestGatewayLdapAuthConfig(t *testing.T) {

@@ -74,6 +74,12 @@ func dataSourceGatewayGetK8sAuthConfig() *schema.Resource {
 				Required:    false,
 				Description: "K8SIssuer is the claim that specifies who issued the Kubernetes token",
 			},
+			"k8s_tls_server_name": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Required:    false,
+				Description: "The hostname used to verify the Kubernetes API server certificate and sent as TLS SNI, instead of the host in k8s_host. Requires Gateway 5.10.0 or later.",
+			},
 			"k8s_pub_keys_pem": {
 				Type:        schema.TypeSet,
 				Computed:    true,
@@ -210,6 +216,11 @@ func dataSourceGatewayGetK8sAuthConfigRead(d *schema.ResourceData, m interface{}
 		if err != nil {
 			return err
 		}
+	}
+	// Always set, so a value cleared outside Terraform shows up as drift.
+	err = d.Set("k8s_tls_server_name", rOut.GetK8sTlsServerName())
+	if err != nil {
+		return err
 	}
 	if rOut.K8sPubKeysPem != nil {
 		err = d.Set("k8s_pub_keys_pem", rOut.K8sPubKeysPem)
