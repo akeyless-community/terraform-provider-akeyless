@@ -40,6 +40,8 @@ type rules struct {
 	SendOnChange    map[string][]string          `json:"send_on_change"`
 	Families        map[string]family            `json:"families"`
 	Names           map[string]string            `json:"names"`
+	NoResource      map[string]string            `json:"no_resource"`
+	CoveredBy       map[string]string            `json:"covered_by"`
 }
 
 // gap is one SDK field that a resource does not send.
@@ -69,8 +71,9 @@ type report struct {
 	OldRequests []string `json:"older_requests_without_resource"`
 	Removed     []string `json:"removed_from_sdk"`
 
-	added []newResource // written by this run
-	left  []stop        // new in the SDK and not written
+	added   []newResource // written by this run
+	covered []stop        // new requests for what the provider already has
+	left    []stop        // new in the SDK and not written
 }
 
 func main() {
@@ -153,6 +156,10 @@ func generate(rep *report, fromDir, toDir, providerDir, reportFile string) error
 	for _, s := range rep.left {
 		fmt.Printf("  %-42s %s\n", s.File, s.Reason)
 	}
+	fmt.Printf("already in the provider under another name: %d\n", len(rep.covered))
+	for _, s := range rep.covered {
+		fmt.Printf("  %-42s %s\n", s.File, s.Reason)
+	}
 	if reportFile != "" {
 		return os.WriteFile(reportFile, []byte(markdown(rep, g)), 0o644)
 	}
@@ -174,6 +181,12 @@ func markdown(rep *report, g *generator) string {
 	if len(rep.left) > 0 {
 		fmt.Fprintf(&b, "\n## New in the SDK, not written (%d)\n\n| Request | Why |\n|---|---|\n", len(rep.left))
 		for _, s := range rep.left {
+			fmt.Fprintf(&b, "| `%s` | %s |\n", s.File, s.Reason)
+		}
+	}
+	if len(rep.covered) > 0 {
+		fmt.Fprintf(&b, "\n## New requests for what the provider already has (%d)\n\n| Request | In the provider |\n|---|---|\n", len(rep.covered))
+		for _, s := range rep.covered {
 			fmt.Fprintf(&b, "| `%s` | %s |\n", s.File, s.Reason)
 		}
 	}
@@ -237,7 +250,7 @@ func run(fromDir, toDir, providerDir string, write bool) (*report, error) {
 	if !write || len(rep.NewStructs) == 0 {
 		return rep, nil
 	}
-	added, left, err := addResources(rep.NewStructs, sdk, r, providerDir)
+	added, left, covered, err := addResources(rep.NewStructs, sdk, r, providerDir)
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +258,7 @@ func run(fromDir, toDir, providerDir string, write bool) (*report, error) {
 		return nil, err
 	}
 	rep = compare(before, sdk, code, r)
-	rep.added, rep.left = added, left
+	rep.added, rep.left, rep.covered = added, left, covered
 	return rep, nil
 }
 

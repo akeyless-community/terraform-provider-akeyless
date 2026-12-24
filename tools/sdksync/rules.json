@@ -197,9 +197,25 @@
       "template": "dynamic_secret",
       "func": "resourceDynamicSecret%s",
       "parts": []
+    },
+    "RotatedSecretProvisionCreate": {
+      "template": "rotated_secret_provision",
+      "func": "resourceRotatedSecretProvision",
+      "parts": []
     }
   },
   "names": {
     "AliCloud": "alicloud"
+  },
+  "covered_by": {
+    "ClmCreateRootCAIssuer": "akeyless_pki_cert_issuer",
+    "ClmCreateExternalCAIssuer": "akeyless_pki_cert_issuer",
+    "ClmCreateSignerKey": "akeyless_dfc_key and akeyless_classic_key",
+    "ClmCreateCsr": "the akeyless_csr data source",
+    "ClmCreateCertificate": "the akeyless_pki_certificate data source"
+  },
+  "no_resource": {
+    "ClmCreateChainOfTrust": "a one-time command that creates several keys and issuers",
+    "ClmCreateIntermediateCAIssuer": "a one-time command that creates a key and an issuer"
   }
 }

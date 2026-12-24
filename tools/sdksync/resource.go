@@ -15,6 +15,7 @@ import (
 var templates embed.FS
 
 // family is a kind of item that is always created, read and deleted in the same way, such as a target.
+// A kind with one member, such as RotatedSecretProvisionCreate, has a template with all of its code.
 type family struct {
 	Template string   `json:"template"`
 	Func     string   `json:"func"`
@@ -26,6 +27,7 @@ type family struct {
 type newResource struct {
 	File, Name, Func, Title, Create, Update string
 
+	name   string // the type in the request name: Okta in RotatedSecretCreateOkta
 	parts  []string
 	fields map[string]bool
 }
@@ -37,46 +39,51 @@ var words = regexp.MustCompile(`([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])`)
 func snake(s string) string { return strings.ToLower(words.ReplaceAllString(s, "$1$3 $2$4")) }
 
 // addResources writes a file for every new create request of a known family. The rest is returned with the reason.
-func addResources(create []string, sdk map[string]map[string]sdkField, r rules, dir string) ([]newResource, []stop, error) {
-	var added []newResource
-	var left []stop
+func addResources(create []string, sdk map[string]map[string]sdkField, r rules, dir string) (added []newResource, left, covered []stop, err error) {
 	for _, req := range create {
+		if same := r.CoveredBy[req]; same != "" {
+			covered = append(covered, stop{File: req, Reason: same})
+			continue
+		}
 		res, reason := planResource(req, sdk, r, dir)
 		if reason != "" {
 			left = append(left, stop{File: req, Reason: reason})
 			continue
 		}
-		fam := r.Families[strings.TrimSuffix(req, strings.SplitN(req, "Create", 2)[1])]
+		fam := r.Families[strings.TrimSuffix(req, res.name)]
 		tmpl, err := template.ParseFS(templates, "templates/"+fam.Template+".go.tmpl")
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		var b strings.Builder
 		if err := tmpl.Execute(&b, res); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		code, err := format.Source([]byte(b.String()))
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if err := os.WriteFile(filepath.Join(dir, res.File), code, 0o644); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
-		if err := register(dir, fam.Template, res); err != nil {
-			return nil, nil, err
+		if err := register(dir, strings.TrimSuffix(fam.Template, "_provision"), res); err != nil {
+			return nil, nil, nil, err
 		}
 		added = append(added, res)
 	}
-	return added, left, nil
+	return added, left, covered, nil
 }
 
 func planResource(req string, sdk map[string]map[string]sdkField, r rules, dir string) (newResource, string) {
+	if why := r.NoResource[req]; why != "" {
+		return newResource{}, why
+	}
 	kind, name, _ := strings.Cut(req, "Create")
 	fam, ok := r.Families[kind+"Create"]
-	if !ok || name == "" {
+	if !ok {
 		return newResource{}, "no template for this kind of item"
 	}
-	res := newResource{Create: req, Update: kind + "Update" + name, fields: map[string]bool{}}
+	res := newResource{Create: req, Update: kind + "Update" + name, fields: map[string]bool{}, name: name}
 	if sdk[res.Update] == nil {
 		return res, "the SDK has no " + res.Update
 	}
@@ -102,10 +109,14 @@ func planResource(req string, sdk map[string]map[string]sdkField, r rules, dir s
 	if n := r.Names[name]; n != "" {
 		suffix = n
 	}
+	full := fam.Template
+	if name != "" {
+		full += "_" + suffix
+	}
 	res.Title = name
-	res.Name = "akeyless_" + fam.Template + "_" + suffix
-	res.File = "resource_" + fam.Template + "_" + suffix + ".go"
-	res.Func = fmt.Sprintf(fam.Func, name)
+	res.Name = "akeyless_" + full
+	res.File = "resource_" + full + ".go"
+	res.Func = strings.ReplaceAll(fam.Func, "%s", name)
 	if _, err := os.Stat(filepath.Join(dir, res.File)); err == nil {
 		return res, res.File + " already exists"
 	}
