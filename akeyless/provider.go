@@ -397,7 +397,8 @@ func setAuthBody(authBody *akeyless_api.Auth, loginObj interface{}, authType log
 		return nil
 	case JwtLogin:
 		accessID := withEnvFallback(login["access_id"].(string), "AKEYLESS_ACCESS_ID")
-		jwt := withEnvFallback(login["jwt"].(string), "AKEYLESS_AUTH_JWT")
+		// a JWT read from a file usually ends with a newline, which the server rejects
+		jwt := strings.TrimSpace(withEnvFallback(login["jwt"].(string), "AKEYLESS_AUTH_JWT"))
 		if accessID == "" || jwt == "" {
 			return fmt.Errorf("access_id and jwt are required (directly or via AKEYLESS_ACCESS_ID/AKEYLESS_AUTH_JWT)")
 		}
