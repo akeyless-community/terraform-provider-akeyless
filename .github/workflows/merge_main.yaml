@@ -25,5 +25,9 @@ jobs:
       - name: Git Tag 
         run: |
           version=$(cat "${GITHUB_WORKSPACE}/version" | sed -n '/v[0-9]\{1,\}.[0-9]\{1,\}.[0-9]\{1,\}/p')
-          git tag -a $version -m "tagged $version"
-          git push origin $version 
+          source .github/scripts/common.sh
+          [[ -n "$version" ]] || die "Failed to retrieve version"
+          if release_needed "$version"; then
+            git tag -a "$version" -m "tagged $version"
+            git push origin "$version"
+          fi

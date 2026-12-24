@@ -8,6 +8,6 @@ version=$(cat "${GITHUB_WORKSPACE}/version" | sed -n '/v[0-9]\{1,\}.[0-9]\{1,\}.
 [[ -z "$version" ]] && die "Failed to retrieve version. Please check if the version is correct and follows semantic versioning"
 
 validate_semver "$version"
-tag_exists "$version"
+release_needed "$version"
 
 echo "Version validation succeeded"
