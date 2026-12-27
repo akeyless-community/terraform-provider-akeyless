@@ -144,6 +144,12 @@ func GetAkeylessPtr(ptr any, val any) {
 			*a = v
 			return
 		}
+	case *akeyless_api.NullableBool:
+		// SDK v5.0.47 turned some *bool request fields into NullableBool; set them like **bool.
+		if v, ok := val.(bool); ok {
+			ptr.(*akeyless_api.NullableBool).Set(akeyless_api.PtrBool(v))
+			return
+		}
 	case **int64:
 		if v, ok := val.(int); ok {
 			a := ptr.(**int64)

@@ -137,7 +137,8 @@ func resourceDynamicSecretAws() *schema.Resource {
 			"admin_rotation_interval_days": {
 				Type:        schema.TypeInt,
 				Optional:    true,
-				Description: "Admin credentials rotation interval (days)",
+				Description: "Admin credentials rotation interval (days). Removed in Gateway 5.8.0 and no longer sent. On older Gateways, updating this resource disables admin rotation.",
+				Deprecated:  "removed in Gateway 5.8.0 and no longer sent; on older Gateways, updating this resource disables admin rotation",
 			},
 			"aws_external_id": {
 				Type:        schema.TypeString,
@@ -158,7 +159,8 @@ func resourceDynamicSecretAws() *schema.Resource {
 			"enable_admin_rotation": {
 				Type:        schema.TypeBool,
 				Optional:    true,
-				Description: "Automatic admin credentials rotation",
+				Description: "Automatic admin credentials rotation. Removed in Gateway 5.8.0 and no longer sent. On older Gateways, updating this resource disables admin rotation.",
+				Deprecated:  "removed in Gateway 5.8.0 and no longer sent; on older Gateways, updating this resource disables admin rotation",
 			},
 			"item_custom_fields": {
 				Type:        schema.TypeMap,
@@ -283,11 +285,9 @@ func resourceDynamicSecretAwsCreate(d *schema.ResourceData, m interface{}) error
 	producerEncryptionKeyName := d.Get("encryption_key_name").(string)
 	userTtl := d.Get("user_ttl").(string)
 	customUsernameTemplate := d.Get("custom_username_template").(string)
-	adminRotationIntervalDays := d.Get("admin_rotation_interval_days").(int)
 	awsExternalId := d.Get("aws_external_id").(string)
 	deleteProtection := d.Get("delete_protection").(string)
 	description := d.Get("description").(string)
-	enableAdminRotation := d.Get("enable_admin_rotation").(bool)
 	itemCustomFieldsMap := d.Get("item_custom_fields").(map[string]interface{})
 	itemCustomFields := make(map[string]string)
 	for k, v := range itemCustomFieldsMap {
@@ -329,13 +329,9 @@ func resourceDynamicSecretAwsCreate(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.ProducerEncryptionKeyName, producerEncryptionKeyName)
 	common.GetAkeylessPtr(&body.UserTtl, userTtl)
 	common.GetAkeylessPtr(&body.CustomUsernameTemplate, customUsernameTemplate)
-	if adminRotationIntervalDays != 0 {
-		body.AdminRotationIntervalDays = &[]int64{int64(adminRotationIntervalDays)}[0]
-	}
 	common.GetAkeylessPtr(&body.AwsExternalId, awsExternalId)
 	common.GetAkeylessPtr(&body.DeleteProtection, deleteProtection)
 	common.GetAkeylessPtr(&body.Description, description)
-	common.GetAkeylessPtr(&body.EnableAdminRotation, enableAdminRotation)
 	if len(itemCustomFields) > 0 {
 		body.ItemCustomFields = &itemCustomFields
 	}
@@ -480,12 +476,6 @@ func resourceDynamicSecretAwsRead(d *schema.ResourceData, m interface{}) error {
 			return err
 		}
 	}
-	if rOut.AdminRotationIntervalDays != nil {
-		err = d.Set("admin_rotation_interval_days", *rOut.AdminRotationIntervalDays)
-		if err != nil {
-			return err
-		}
-	}
 	if rOut.AwsExternalId != nil {
 		err = d.Set("aws_external_id", *rOut.AwsExternalId)
 		if err != nil {
@@ -502,12 +492,6 @@ func resourceDynamicSecretAwsRead(d *schema.ResourceData, m interface{}) error {
 	}
 	if rOut.Metadata != nil {
 		err = d.Set("description", *rOut.Metadata)
-		if err != nil {
-			return err
-		}
-	}
-	if rOut.EnableAdminRotation != nil {
-		err = d.Set("enable_admin_rotation", *rOut.EnableAdminRotation)
 		if err != nil {
 			return err
 		}
@@ -587,11 +571,9 @@ func resourceDynamicSecretAwsUpdate(d *schema.ResourceData, m interface{}) error
 	producerEncryptionKeyName := d.Get("encryption_key_name").(string)
 	userTtl := d.Get("user_ttl").(string)
 	customUsernameTemplate := d.Get("custom_username_template").(string)
-	adminRotationIntervalDays := d.Get("admin_rotation_interval_days").(int)
 	awsExternalId := d.Get("aws_external_id").(string)
 	deleteProtection := d.Get("delete_protection").(string)
 	description := d.Get("description").(string)
-	enableAdminRotation := d.Get("enable_admin_rotation").(bool)
 	itemCustomFieldsMap := d.Get("item_custom_fields").(map[string]interface{})
 	itemCustomFields := make(map[string]string)
 	for k, v := range itemCustomFieldsMap {
@@ -633,13 +615,9 @@ func resourceDynamicSecretAwsUpdate(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.ProducerEncryptionKeyName, producerEncryptionKeyName)
 	common.GetAkeylessPtr(&body.UserTtl, userTtl)
 	common.GetAkeylessPtr(&body.CustomUsernameTemplate, customUsernameTemplate)
-	if adminRotationIntervalDays != 0 {
-		body.AdminRotationIntervalDays = &[]int64{int64(adminRotationIntervalDays)}[0]
-	}
 	common.GetAkeylessPtr(&body.AwsExternalId, awsExternalId)
 	common.GetAkeylessPtr(&body.DeleteProtection, deleteProtection)
 	common.GetAkeylessPtr(&body.Description, description)
-	common.GetAkeylessPtr(&body.EnableAdminRotation, enableAdminRotation)
 	if len(itemCustomFields) > 0 {
 		body.ItemCustomFields = &itemCustomFields
 	}

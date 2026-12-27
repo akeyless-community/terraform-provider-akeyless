@@ -224,3 +224,13 @@ func TestSetSraHostProvider(t *testing.T) {
 		t.Errorf("target = %v, want empty after remote removal", got)
 	}
 }
+
+func TestGetAkeylessPtrSetsNullableBool(t *testing.T) {
+	for _, want := range []bool{true, false} {
+		var b akeyless_api.NullableBool
+		GetAkeylessPtr(&b, want)
+		if !b.IsSet() || b.Get() == nil || *b.Get() != want {
+			t.Errorf("NullableBool = %v (set %v), want %v", b.Get(), b.IsSet(), want)
+		}
+	}
+}
