@@ -103,6 +103,17 @@ Check the diff against the repository coding rules. Report each rule the diff br
 - Put new resource and data source acceptance tests under `akeyless/tests/`, in the established test package for the required Gateway dependency. Do not add standalone acceptance tests beside provider source files. Unit tests of unexported functions stay beside the source (for example `akeyless/retry_test.go`).
 - A skipped integration test needs: a clear external dependency, evidence it passed at least once, and a tracked condition for re-enabling it.
 
+## CI and release changes
+
+- Scripts and tooling in this repo are written in Go or shell only. Flag a script in another language (for example JavaScript/Node or Python): it adds a runtime the team does not maintain.
+- Every merge to `master` tags the `version` file and publishes a release (`merge_main.yaml` → `release.yaml`). A PR that changes only CI, scripts or docs does not need a version bump. Flag a bump that would publish a release with no provider change.
+- A workflow that edits published GitHub releases must:
+  - not move the Latest label (pass `make_latest: 'legacy'` to `updateRelease`)
+  - not run on its own on merge or after every release; prefer a manual `workflow_dispatch` run
+  - support a dry run, reviewed by someone before the real run
+- Workflows: least `permissions` per job, actions pinned to a commit SHA, `persist-credentials: false` when the job does not push, and no secrets passed to steps that do not need them.
+- Release notes on GitHub are generated from commits. The customer-facing changelog is rewritten by the PM in #next-terraform-release and published at changelog.akeyless.io/terraform. Ask which one a release-notes change is meant for.
+
 ## Validation
 
 Use checks that do not modify the working tree unless the user asked for formatting:
