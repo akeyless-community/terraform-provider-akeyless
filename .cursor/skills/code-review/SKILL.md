@@ -106,7 +106,7 @@ Check the diff against the repository coding rules. Report each rule the diff br
 ## CI and release changes
 
 - Scripts and tooling in this repo are written in Go or shell only. Flag a script in another language (for example JavaScript/Node or Python): it adds a runtime the team does not maintain.
-- Every merge to `master` tags the `version` file and publishes a release (`merge_main.yaml` → `release.yaml`). A PR that changes only CI, scripts or docs does not need a version bump. Flag a bump that would publish a release with no provider change.
+- Bump the `version` file only when the provider logic changes. A merge to `master` tags and publishes a release only when the version is new (`merge_main.yaml` → `release.yaml`), and the version check fails when provider files changed but the version did not. Flag a provider change without a bump, and a bump in a PR that changes only CI, scripts, tests or docs.
 - A workflow that edits published GitHub releases must:
   - not move the Latest label (pass `make_latest: 'legacy'` to `updateRelease`)
   - not run on its own on merge or after every release; prefer a manual `workflow_dispatch` run
