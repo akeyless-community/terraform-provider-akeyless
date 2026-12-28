@@ -117,6 +117,8 @@ func TestAuthMethodSamlScim(t *testing.T) {
 				name              = "%v"
 				unique_identifier = "email"
 				idp_metadata_url  = "https://dev-1111.okta.com/app/abc12345/sso/saml/metadata"
+				# the server refuses to delete an API key that is still the SCIM bearer
+				depends_on        = [akeyless_auth_method_api_key.bearer]
 				%v
 			}
 		`, bearerPath, name, path, scim)
