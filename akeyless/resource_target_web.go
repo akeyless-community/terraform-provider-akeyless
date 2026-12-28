@@ -127,6 +127,12 @@ func resourceWebTargetRead(d *schema.ResourceData, m interface{}) error {
 		}
 	}
 
+	if rOut.Value != nil && rOut.Value.WebTargetDetails != nil {
+		if err := d.Set("custom_field", rOut.Value.WebTargetDetails.GetCustomFields()); err != nil {
+			return err
+		}
+	}
+
 	d.SetId(path)
 
 	return nil

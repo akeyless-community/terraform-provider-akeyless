@@ -3,6 +3,7 @@ package akeyless
 import (
 	"context"
 	"encoding/base64"
+	"fmt"
 	"strconv"
 
 	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
@@ -47,7 +48,7 @@ func resourceGenericACMETarget() *schema.Resource {
 			"acme_ca_certificate": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "Base64-encoded PEM CA certificate(s) used to verify a private or self-hosted ACME server (at most 64 KiB, 10 certificates). When set, it replaces the system trust store. On update, an empty value keeps the stored one",
+				Description: "Base64-encoded PEM CA certificate(s) used to verify a private or self-hosted ACME server (at most 64 KiB, 10 certificates). When set, it replaces the system trust store. Cannot be removed from an existing target",
 			},
 			"eab_key_id": {
 				Type:         schema.TypeString,
@@ -377,7 +378,28 @@ func genericACMECACertificateForState(current, pem string) string {
 	return base64.StdEncoding.EncodeToString([]byte(pem))
 }
 
+// checkGenericACMERemovedSettings fails when an optional setting is removed, because on update the API keeps
+// the stored value of an empty setting. A switch away from the dns challenge does clear the DNS settings.
+func checkGenericACMERemovedSettings(d *schema.ResourceData) error {
+	keys := []string{"acme_ca_certificate"}
+	if d.Get("acme_challenge").(string) == "dns" {
+		keys = append(keys, "dns_target_creds", "hosted_zone", "dns_zone", "resource_group", "gcp_project",
+			"dns_resolvers", "dns_propagation_wait", "dns_timeout")
+	}
+	for _, key := range keys {
+		if _, ok := d.GetOk(key); !ok && d.HasChange(key) {
+			return fmt.Errorf("%v cannot be removed from an existing target: set a new value or recreate the target", key)
+		}
+	}
+	return nil
+}
+
 func resourceGenericACMETargetUpdate(d *schema.ResourceData, m interface{}) error {
+	if err := checkGenericACMERemovedSettings(d); err != nil {
+		d.Partial(true) // keep the prior state, nothing was updated
+		return err
+	}
+
 	provider := m.(*providerMeta)
 	client := *provider.client
 	token := *provider.token

@@ -230,11 +230,8 @@ func resourceAliCloudTargetRead(d *schema.ResourceData, m interface{}) error {
 				}
 			}
 		}
-		if details.CustomFields != nil {
-			err = d.Set("custom_field", *details.CustomFields)
-			if err != nil {
-				return err
-			}
+		if err = d.Set("custom_field", details.GetCustomFields()); err != nil {
+			return err
 		}
 	}
 

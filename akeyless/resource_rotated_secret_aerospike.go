@@ -477,6 +477,9 @@ func resourceRotatedSecretAerospikeRead(d *schema.ResourceData, m interface{}) e
 	if err != nil {
 		return common.HandleReadError(d, "can't get rotated secret value", res, err)
 	}
+	if err := common.SetCustomFieldFromValue(d, rOut["value"]); err != nil {
+		return err
+	}
 	if value, ok := rOut["value"].(map[string]any); ok {
 		if username, ok := value["username"].(string); ok {
 			if err := d.Set("rotated_username", username); err != nil {

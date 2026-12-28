@@ -151,6 +151,12 @@ func resourceDockerhubTargetRead(d *schema.ResourceData, m interface{}) error {
 		}
 	}
 
+	if rOut.Value != nil && rOut.Value.DockerhubTargetDetails != nil {
+		if err := d.Set("custom_field", rOut.Value.DockerhubTargetDetails.GetCustomFields()); err != nil {
+			return err
+		}
+	}
+
 	d.SetId(path)
 
 	return nil

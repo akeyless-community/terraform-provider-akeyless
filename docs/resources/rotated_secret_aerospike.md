@@ -26,7 +26,7 @@ Aerospike rotated secret resource
 - `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `authentication_credentials` (String) Authentication credentials
 - `auto_rotate` (String) Automatic rotation
-- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields
+- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields. If omitted, the stored fields are kept; set to {} to remove them
 - `delete_protection` (String) Delete protection
 - `description` (String) Description
 - `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority

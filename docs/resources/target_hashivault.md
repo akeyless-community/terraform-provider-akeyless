@@ -21,7 +21,7 @@ HashiCorp Vault Target resource
 
 ### Optional
 
-- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields
+- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields. If omitted, the stored fields are kept; set to {} to remove them
 - `description` (String) Description of the object
 - `hashi_url` (String) HashiCorp Vault API URL, e.g. https://vault-mgr01:8200
 - `keep_prev_version` (String) Whether to keep previous version [true/false]. If not set, use default according to account settings

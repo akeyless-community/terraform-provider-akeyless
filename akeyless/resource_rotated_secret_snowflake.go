@@ -416,6 +416,9 @@ func resourceRotatedSecretSnowflakeRead(d *schema.ResourceData, m interface{}) e
 	if err != nil {
 		return common.HandleReadError(d, "can't get rotated secret value", res, err)
 	}
+	if err := common.SetCustomFieldFromValue(d, rOut["value"]); err != nil {
+		return err
+	}
 
 	val, ok := rOut["value"]
 	if ok {

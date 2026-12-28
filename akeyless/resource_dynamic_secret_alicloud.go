@@ -320,6 +320,18 @@ func resourceDynamicSecretAliCloudRead(d *schema.ResourceData, m interface{}) er
 			return err
 		}
 	}
+	if rOut.AccessKeyId != nil {
+		err = d.Set("alicloud_access_key_id", *rOut.AccessKeyId)
+		if err != nil {
+			return err
+		}
+	}
+	if rOut.Region != nil {
+		err = d.Set("alicloud_region", *rOut.Region)
+		if err != nil {
+			return err
+		}
+	}
 	if rOut.AlicloudAccessMode != nil {
 		err = d.Set("alicloud_access_mode", *rOut.AlicloudAccessMode)
 		if err != nil {

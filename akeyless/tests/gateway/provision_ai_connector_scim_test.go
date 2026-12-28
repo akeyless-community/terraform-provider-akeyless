@@ -86,10 +86,16 @@ func TestRotatedSecretProvisionResource(t *testing.T) {
 				Config: config,
 				Check: resource.ComposeTestCheckFunc(
 					checkRotatedSecretProvisionExists(rsPath, provisionTargetPath),
-					resource.TestCheckResourceAttr(resourceName, "provision_keys", "public-key"),
 					resource.TestCheckResourceAttr(resourceName, "public_key_remote_path", "/home/admin/.ssh/authorized_keys"),
-					resource.TestCheckResourceAttr(resourceName, "provision_on_rotation", "true"),
 					resource.TestCheckResourceAttrSet(resourceName, "association_id"),
+				),
+			},
+			{
+				// The server defaults are known after the first refresh.
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "provision_keys", "public-key"),
+					resource.TestCheckResourceAttr(resourceName, "provision_on_rotation", "true"),
 				),
 			},
 			{

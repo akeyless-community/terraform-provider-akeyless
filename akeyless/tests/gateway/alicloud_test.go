@@ -149,8 +149,11 @@ func TestRotatedSecretAliCloudResource(t *testing.T) {
 			target_name                = akeyless_target_alicloud.%v.name
 			rotator_type               = "access-key"
 			authentication_credentials = "use-user-creds"
-			access_key_id              = "test-rotated-key-id"
-			access_key                 = "test-rotated-key"
+			access_key_id              = "test-rotated-key-id-2"
+			access_key                 = "test-rotated-key-2"
+			auto_rotate                = "true"
+			rotation_interval          = "30"
+			rotation_event_in          = ["5"]
 			description                = "bbbb"
 			tags                       = ["tag2"]
 			skip_dry_run               = true
@@ -175,6 +178,8 @@ func TestRotatedSecretAliCloudResource(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testutils.CheckItemExistsRemotely(rsPath),
 					resource.TestCheckResourceAttr(resourceName, "description", "bbbb"),
+					resource.TestCheckResourceAttr(resourceName, "access_key_id", "test-rotated-key-id-2"),
+					resource.TestCheckTypeSetElemAttr(resourceName, "rotation_event_in.*", "5"),
 					resource.TestCheckResourceAttr(resourceName, "tags.#", "1"),
 				),
 			},

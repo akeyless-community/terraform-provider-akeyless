@@ -22,7 +22,7 @@ Okta Target resource
 ### Optional
 
 - `api_token` (String, Sensitive) Okta API token
-- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields
+- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields. If omitted, the stored fields are kept; set to {} to remove them
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
 - `keep_prev_version` (String) Whether to keep previous version [true/false]. If not set, use default according to account settings

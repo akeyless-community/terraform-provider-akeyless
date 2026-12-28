@@ -21,7 +21,7 @@ Docker Hub Target resource
 
 ### Optional
 
-- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields
+- `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields. If omitted, the stored fields are kept; set to {} to remove them
 - `description` (String) Description of the object
 - `dockerhub_password` (String, Sensitive) Password for docker repository
 - `dockerhub_username` (String) Username for docker repository

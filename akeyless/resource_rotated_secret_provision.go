@@ -8,6 +8,7 @@ import (
 
 	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
 	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/common"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -31,6 +32,10 @@ func resourceRotatedSecretProvision() *schema.Resource {
 		Importer: &schema.ResourceImporter{
 			State: resourceRotatedSecretProvisionImport,
 		},
+		// Update keeps the stored passphrase when it is empty, so removing it re-creates the association.
+		CustomizeDiff: customdiff.ForceNewIfChange("private_key_passphrase", func(_ context.Context, _, newValue, _ interface{}) bool {
+			return newValue.(string) == ""
+		}),
 		Schema: map[string]*schema.Schema{
 			"name": {
 				Type:             schema.TypeString,
@@ -67,7 +72,7 @@ func resourceRotatedSecretProvision() *schema.Resource {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Sensitive:   true,
-				Description: "Optional passphrase used to encrypt the private key file on the remote host",
+				Description: "Optional passphrase used to encrypt the private key file on the remote host. Removing it re-creates the association",
 			},
 			"provision_on_rotation": {
 				Type:        schema.TypeBool,
@@ -121,14 +126,14 @@ func resourceRotatedSecretProvisionCreate(d *schema.ResourceData, m interface{})
 		}
 	}
 
-	_, resp, err := client.RotatedSecretProvisionCreate(ctx).Body(body).Execute()
+	out, resp, err := client.RotatedSecretProvisionCreate(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create rotated secret provisioning association", resp, err)
 	}
 
 	d.SetId(buildRotatedSecretProvisionId(name, targetName))
 
-	return resourceRotatedSecretProvisionRead(d, m)
+	return d.Set("association_id", out.GetAssociationId())
 }
 
 func resourceRotatedSecretProvisionRead(d *schema.ResourceData, m interface{}) error {
@@ -244,12 +249,12 @@ func resourceRotatedSecretProvisionUpdate(d *schema.ResourceData, m interface{})
 	}
 
 	targetName := newTarget.(string)
-	if out != nil && out.TargetName != nil && *out.TargetName != "" {
-		targetName = *out.TargetName
+	if out.GetTargetName() != "" {
+		targetName = out.GetTargetName()
 	}
 	d.SetId(buildRotatedSecretProvisionId(name, targetName))
 
-	return resourceRotatedSecretProvisionRead(d, m)
+	return d.Set("association_id", out.GetAssociationId())
 }
 
 func resourceRotatedSecretProvisionDelete(d *schema.ResourceData, m interface{}) error {

@@ -98,7 +98,7 @@ func TestRotatedSecretOktaResource(t *testing.T) {
 			target_name      = akeyless_target_okta.okta_target.name
 			rotator_type     = "password"
 			rotated_username = "user1@example.com"
-			rotated_password = "Passw0rd!1"
+			rotated_password = "Passw0rd!2"
 			description      = "bbbb"
 			tags             = ["t1", "t3"]
 			skip_dry_run     = true

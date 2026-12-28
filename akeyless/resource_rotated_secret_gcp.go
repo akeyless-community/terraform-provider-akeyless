@@ -377,6 +377,9 @@ func resourceRotatedSecretGcpRead(d *schema.ResourceData, m interface{}) error {
 	if err != nil {
 		return common.HandleReadError(d, "can't get rotated secret value", res, err)
 	}
+	if err := common.SetCustomFieldFromValue(d, rOut["value"]); err != nil {
+		return err
+	}
 
 	val, ok := rOut["value"]
 	if ok {

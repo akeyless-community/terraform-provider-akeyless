@@ -50,7 +50,12 @@ func resourceRotatedSecretAliCloud() *schema.Resource {
 			"rotator_type": {
 				Type:        schema.TypeString,
 				Required:    true,
+				ForceNew:    true,
 				Description: "The rotator type. options: [target/access-key]",
+				// The API accepts api-key as an alias of access-key.
+				DiffSuppressFunc: func(_, old, new string, _ *schema.ResourceData) bool {
+					return old == aliCloudAccessKeyRotatorType && new == "api-key"
+				},
 			},
 			"authentication_credentials": {
 				Type:        schema.TypeString,
@@ -411,6 +416,11 @@ func resourceRotatedSecretAliCloudRead(d *schema.ResourceData, m interface{}) er
 
 	if itemOut.ItemGeneralInfo != nil {
 		info := itemOut.ItemGeneralInfo
+		if info.NextRotationEvents != nil {
+			if err := d.Set("rotation_event_in", common.ReadRotationEventInParam(info.NextRotationEvents)); err != nil {
+				return err
+			}
+		}
 		if info.LockOnRead != nil {
 			if err := d.Set("lock_on_read", strconv.FormatBool(*info.LockOnRead)); err != nil {
 				return err
@@ -458,12 +468,15 @@ func resourceRotatedSecretAliCloudRead(d *schema.ResourceData, m interface{}) er
 		}
 	}
 
-	if rotatorType == common.ApiKeyRotator {
-		rOut, res, err := client.RotatedSecretGetValue(ctx).Body(body).Execute()
-		if err != nil {
-			return common.HandleReadError(d, "can't get rotated secret value", res, err)
-		}
+	rOut, res, err := client.RotatedSecretGetValue(ctx).Body(body).Execute()
+	if err != nil {
+		return common.HandleReadError(d, "can't get rotated secret value", res, err)
+	}
+	if err := common.SetCustomFieldFromValue(d, rOut["value"]); err != nil {
+		return err
+	}
 
+	if rotatorType == common.ApiKeyRotator {
 		if val, ok := rOut["value"]; ok {
 			if value, ok := val.(map[string]any); ok {
 				if username, ok := value["username"].(string); ok {
@@ -595,10 +608,6 @@ func resourceRotatedSecretAliCloudImport(d *schema.ResourceData, m interface{}) 
 func setAliCloudRotatorType(d *schema.ResourceData, rotatorType string) error {
 	switch rotatorType {
 	case common.ApiKeyRotator:
-		// The API accepts api-key as an alias of access-key; keep the configured spelling.
-		if d.Get("rotator_type").(string) == "api-key" {
-			return d.Set("rotator_type", "api-key")
-		}
 		return d.Set("rotator_type", aliCloudAccessKeyRotatorType)
 	case common.TargetRotator:
 		return d.Set("rotator_type", "target")

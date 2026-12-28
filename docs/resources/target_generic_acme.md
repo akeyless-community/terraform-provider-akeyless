@@ -23,7 +23,7 @@ Generic ACME Target resource. The ACME account is registered on the gateway at t
 
 ### Optional
 
-- `acme_ca_certificate` (String) Base64-encoded PEM CA certificate(s) used to verify a private or self-hosted ACME server (at most 64 KiB, 10 certificates). When set, it replaces the system trust store. On update, an empty value keeps the stored one
+- `acme_ca_certificate` (String) Base64-encoded PEM CA certificate(s) used to verify a private or self-hosted ACME server (at most 64 KiB, 10 certificates). When set, it replaces the system trust store. Cannot be removed from an existing target
 - `acme_challenge` (String) ACME challenge type. Options: [dns/http/none]. With none, every authorization must already be valid at the CA (EAB required)
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object

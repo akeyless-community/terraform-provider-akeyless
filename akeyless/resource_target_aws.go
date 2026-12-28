@@ -203,6 +203,12 @@ func resourceAwsTargetRead(d *schema.ResourceData, m interface{}) error {
 		}
 	}
 
+	if rOut.Value != nil && rOut.Value.AwsTargetDetails != nil {
+		if err := d.Set("custom_field", rOut.Value.AwsTargetDetails.GetCustomFields()); err != nil {
+			return err
+		}
+	}
+
 	d.SetId(path)
 
 	return nil

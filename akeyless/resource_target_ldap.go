@@ -206,6 +206,12 @@ func resourceLdapTargetRead(d *schema.ResourceData, m interface{}) error {
 		}
 	}
 
+	if rOut.Value != nil && rOut.Value.LdapTargetDetails != nil {
+		if err := d.Set("custom_field", rOut.Value.LdapTargetDetails.GetCustomFields()); err != nil {
+			return err
+		}
+	}
+
 	d.SetId(path)
 
 	return nil

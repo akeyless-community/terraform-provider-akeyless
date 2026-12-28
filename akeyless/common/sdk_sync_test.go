@@ -17,7 +17,9 @@ func sdkSyncTestResource() *schema.Resource {
 		"secure_access_allow_port_forwarding": {Type: schema.TypeBool, Optional: true},
 		"secure_access_allow_port_forwading":  {Type: schema.TypeBool, Optional: true},
 	}
-	AddScimSchema(s)
+	for _, k := range []string{"scim_enabled", "scim_endpoint", "scim_gateway_url", "scim_bearer_access_id"} {
+		s[k] = &schema.Schema{Type: schema.TypeString, Optional: true, Computed: true}
+	}
 	return &schema.Resource{Schema: s}
 }
 
@@ -46,17 +48,26 @@ func TestCustomField_CreateSendsOnlyWhenSet(t *testing.T) {
 	require.Equal(t, &map[string]string{"otpauth": "seed"}, CustomFieldForCreate(d))
 }
 
-func TestCustomField_UpdateSendsOnlyOnChange(t *testing.T) {
+func TestCustomField_UpdateAlwaysSends(t *testing.T) {
 	state := map[string]string{"custom_field.%": "1", "custom_field.otpauth": "seed"}
 	d := planned(t, state, map[string]interface{}{"custom_field": map[string]interface{}{"otpauth": "seed"}})
-	require.Nil(t, CustomFieldForUpdate(d), "unchanged fields are not sent")
+	require.Equal(t, &map[string]string{"otpauth": "seed"}, CustomFieldForUpdate(d), "unchanged fields are sent, or the API removes them")
 
 	d = planned(t, state, map[string]interface{}{"custom_field": map[string]interface{}{"otpauth": "new"}})
 	require.Equal(t, &map[string]string{"otpauth": "new"}, CustomFieldForUpdate(d))
 
-	// Removing every field sends an empty map, which clears them on the server.
-	d = planned(t, state, map[string]interface{}{})
+	// An empty map in the config clears the fields on the server.
+	d = planned(t, state, map[string]interface{}{"custom_field": map[string]interface{}{}})
 	require.Equal(t, &map[string]string{}, CustomFieldForUpdate(d))
+}
+
+func TestSetCustomFieldFromValue(t *testing.T) {
+	d := stored(map[string]string{"custom_field.%": "1", "custom_field.team": "blue"})
+	require.NoError(t, SetCustomFieldFromValue(d, map[string]any{"custom_fields": map[string]any{"team": "red"}}))
+	require.Equal(t, map[string]interface{}{"team": "red"}, d.Get("custom_field"), "an outside change is seen")
+
+	require.NoError(t, SetCustomFieldFromValue(d, map[string]any{"payload": "{}"}))
+	require.Empty(t, d.Get("custom_field"), "fields cleared outside are seen")
 }
 
 func TestAuthMethodOwner(t *testing.T) {

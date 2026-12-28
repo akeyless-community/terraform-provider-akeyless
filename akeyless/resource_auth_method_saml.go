@@ -20,7 +20,7 @@ func resourceAuthMethodSaml() *schema.Resource {
 		Importer: &schema.ResourceImporter{
 			State: resourceAuthMethodSamlImport,
 		},
-		Schema: withScim(map[string]*schema.Schema{
+		Schema: map[string]*schema.Schema{
 			"owner": common.AuthMethodOwnerSchema(),
 			"name": {
 				Type:             schema.TypeString,
@@ -130,7 +130,32 @@ func resourceAuthMethodSaml() *schema.Resource {
 				Computed:    true,
 				Description: "Auth Method access ID",
 			},
-		}),
+			"scim_enabled": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Enable SCIM provisioning for this auth method [true/false]",
+			},
+			"scim_endpoint": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Where the IdP reaches the SCIM endpoint [public/private]. public is served by Akeyless, private by your own Akeyless Gateway",
+			},
+			"scim_gateway_url": {
+				Type:             schema.TypeString,
+				Optional:         true,
+				Computed:         true,
+				DiffSuppressFunc: common.DiffSuppressOnSlashes,
+				Description:      "URL of the Akeyless Gateway that serves the SCIM endpoint to the IdP, for example https://gateway.example.com:8000. Required for the private endpoint. If omitted, the stored value is kept; setting scim_endpoint to public clears it",
+			},
+			"scim_bearer_access_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Access ID of the API Key auth method the IdP uses as the SCIM bearer. If omitted, the stored value is kept",
+			},
+		},
 	}
 }
 

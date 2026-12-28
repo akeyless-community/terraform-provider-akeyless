@@ -64,7 +64,6 @@ PKI Cert Issuer  resource
 - `scep_azure_target` (String) Existing target for dynamic SCEP. Required when enabling dynamic SCEP at creation.
 - `scep_challenge_type` (String) SCEP challenge type: static or dynamic. Set at issuer creation and cannot be changed later. Defaults to static if SCEP is enabled at creation without a challenge type.
 - `scep_password` (String, Sensitive) Challenge password for static SCEP only. Required when enabling static SCEP. If SCEP stays enabled, omit to keep the current password.
-- `scep_ra_key_name` (String) Name of an existing RSA RA key for dynamic SCEP. If omitted at creation, a new RA key is generated.
 - `scheduled_renew` (Number) Number of days before expiration to renew certificates
 - `server_flag` (Boolean) If set, certificates will be flagged for server auth use
 - `signer_key_name` (String) A key to sign the certificate with, required in Private CA mode
@@ -75,6 +74,7 @@ PKI Cert Issuer  resource
 ### Read-Only
 
 - `id` (String) The ID of this resource.
+- `scep_ra_key_name` (String) Name of the RA key of a dynamic SCEP issuer. The key is generated when the issuer is created
 
 <a id="nestedblock--retry"></a>
 ### Nested Schema for `retry`

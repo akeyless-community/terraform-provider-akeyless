@@ -276,17 +276,16 @@ func resourcePKICertIssuer() *schema.Resource {
 				Description: "Challenge password for static SCEP only. Required when enabling static SCEP. If SCEP stays enabled, omit to keep the current password.",
 			},
 			"scep_azure_target": {
-				Type:        schema.TypeString,
-				Optional:    true,
-				ForceNew:    true,
-				Description: "Existing target for dynamic SCEP. Required when enabling dynamic SCEP at creation.",
+				Type:             schema.TypeString,
+				Optional:         true,
+				ForceNew:         true,
+				DiffSuppressFunc: common.DiffSuppressOnLeadingSlash,
+				Description:      "Existing target for dynamic SCEP. Required when enabling dynamic SCEP at creation.",
 			},
 			"scep_ra_key_name": {
 				Type:        schema.TypeString,
-				Optional:    true,
 				Computed:    true,
-				ForceNew:    true,
-				Description: "Name of an existing RSA RA key for dynamic SCEP. If omitted at creation, a new RA key is generated.",
+				Description: "Name of the RA key of a dynamic SCEP issuer. The key is generated when the issuer is created",
 			},
 		},
 	}
@@ -349,7 +348,6 @@ func resourcePKICertIssuerCreate(d *schema.ResourceData, m interface{}) error {
 	scepChallengeType := d.Get("scep_challenge_type").(string)
 	scepPassword := d.Get("scep_password").(string)
 	scepAzureTarget := d.Get("scep_azure_target").(string)
-	scepRaKeyName := d.Get("scep_ra_key_name").(string)
 
 	body := akeyless_api.CreatePKICertIssuer{
 		Name:  name,
@@ -409,7 +407,6 @@ func resourcePKICertIssuerCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.ScepChallengeType, scepChallengeType)
 	common.GetAkeylessPtr(&body.ScepPassword, scepPassword)
 	common.GetAkeylessPtr(&body.ScepAzureTarget, scepAzureTarget)
-	common.GetAkeylessPtr(&body.ScepRaKeyName, scepRaKeyName)
 
 	_, resp, err := client.CreatePKICertIssuer(ctx).Body(body).Execute()
 	if err != nil {
@@ -487,7 +484,7 @@ func resourcePKICertIssuerRead(d *schema.ResourceData, m interface{}) error {
 				if scepChallengeMode == scepChallengeModeIntune {
 					targetField = "scep_azure_target"
 				}
-				err := d.Set(targetField, *assoc.TargetName)
+				err := common.SetDataByPrefixSlash(d, targetField, *assoc.TargetName, d.Get(targetField).(string))
 				if err != nil {
 					return err
 				}
