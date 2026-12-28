@@ -403,7 +403,7 @@ func resourcePKICertIssuerCreate(d *schema.ResourceData, m interface{}) error {
 	}
 	common.GetAkeylessPtr(&body.MaxPathLen, maxPathLen)
 	common.GetAkeylessPtr(&body.OcspTtl, ocspTtl)
-	body.EnableScep = *akeyless_api.NewNullableBool(&enableScep)
+	common.GetAkeylessPtr(&body.EnableScep, enableScep)
 	common.GetAkeylessPtr(&body.ScepChallengeType, scepChallengeType)
 	common.GetAkeylessPtr(&body.ScepPassword, scepPassword)
 	common.GetAkeylessPtr(&body.ScepAzureTarget, scepAzureTarget)
@@ -966,7 +966,7 @@ func resourcePKICertIssuerUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.MaxPathLen, maxPathLen)
 	common.GetAkeylessPtr(&body.OcspTtl, ocspTtl)
 	// omitting enable-scep on update disables enrollment, so it is always sent
-	body.EnableScep = *akeyless_api.NewNullableBool(&enableScep)
+	common.GetAkeylessPtr(&body.EnableScep, enableScep)
 	// omitting scep-password on update keeps the current password
 	common.GetAkeylessPtr(&body.ScepPassword, scepPassword)
 

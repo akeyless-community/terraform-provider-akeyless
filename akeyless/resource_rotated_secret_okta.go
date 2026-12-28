@@ -242,11 +242,7 @@ func resourceRotatedSecretOktaCreate(d *schema.ResourceData, m interface{}) erro
 	lockOnRead := d.Get("lock_on_read").(string)
 	lockTtl := d.Get("lock_ttl").(string)
 	rotateOnUnlock := d.Get("rotate_on_unlock").(string)
-	itemCustomFieldsMap := d.Get("item_custom_fields").(map[string]interface{})
-	itemCustomFields := make(map[string]string)
-	for k, v := range itemCustomFieldsMap {
-		itemCustomFields[k] = v.(string)
-	}
+	itemCustomFields := common.ExpandStringMap(d.Get("item_custom_fields").(map[string]interface{}))
 	rotationEventInList := d.Get("rotation_event_in").([]interface{})
 	rotationEventIn := common.ExpandStringList(rotationEventInList)
 
@@ -326,9 +322,9 @@ func resourceRotatedSecretOktaRead(d *schema.ResourceData, m interface{}) error 
 		Token:        &token,
 	}
 
-	itemOut, _, err := client.DescribeItem(ctx).Body(item).Execute()
+	itemOut, res, err := client.DescribeItem(ctx).Body(item).Execute()
 	if err != nil {
-		return err
+		return common.HandleReadError(d, "can't describe rotated secret", res, err)
 	}
 
 	if itemOut.ItemTargetsAssoc != nil {
@@ -568,11 +564,7 @@ func resourceRotatedSecretOktaUpdate(d *schema.ResourceData, m interface{}) erro
 	lockOnRead := d.Get("lock_on_read").(string)
 	lockTtl := d.Get("lock_ttl").(string)
 	rotateOnUnlock := d.Get("rotate_on_unlock").(string)
-	itemCustomFieldsMap := d.Get("item_custom_fields").(map[string]interface{})
-	itemCustomFields := make(map[string]string)
-	for k, v := range itemCustomFieldsMap {
-		itemCustomFields[k] = v.(string)
-	}
+	itemCustomFields := common.ExpandStringMap(d.Get("item_custom_fields").(map[string]interface{}))
 	rotationEventInList := d.Get("rotation_event_in").([]interface{})
 	rotationEventIn := common.ExpandStringList(rotationEventInList)
 
