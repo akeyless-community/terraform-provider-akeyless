@@ -262,6 +262,20 @@ func GetTargetName(itemTargetsAssoc []akeyless_api.ItemTargetAssociation) string
 	return strings.Join(names, ",")
 }
 
+// SetTargetGeneralAttributes stores the version and lock settings of a target, which the API returns
+// under the "general" attribute.
+func SetTargetGeneralAttributes(d *schema.ResourceData, attributes map[string]interface{}) error {
+	general, _ := attributes["general"].(map[string]interface{})
+	for _, field := range []string{"max_versions", "lock_on_read", "lock_ttl", "rotate_on_unlock"} {
+		if value, ok := general[field]; ok {
+			if err := d.Set(field, fmt.Sprintf("%v", value)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func GetTargetType(itemTargetsAssoc []akeyless_api.ItemTargetAssociation) string {
 
 	targets := withoutKeyProvisioning(itemTargetsAssoc)

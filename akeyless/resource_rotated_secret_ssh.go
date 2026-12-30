@@ -69,7 +69,7 @@ func resourceRotatedSecretSsh() *schema.Resource {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Computed:    true,
-				Description: "username to be rotated, if selected use-self-creds at rotator-creds-type, this username will try to rotate it's own password, if use-target-creds is selected, target credentials will be use to rotate the rotated-password (relevant for rotator-type=password/key, required to create a secret with rotator-type=key)",
+				Description: "username to be rotated, if selected use-self-creds at authentication_credentials, this username will try to rotate it's own password, if use-target-creds is selected, target credentials will be use to rotate the rotated_password (relevant for rotator_type=password/key, required to create a secret with rotator_type=key)",
 			},
 			"rotated_password": {
 				Type:        schema.TypeString,

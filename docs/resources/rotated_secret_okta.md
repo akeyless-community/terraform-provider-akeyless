@@ -18,7 +18,7 @@ Okta rotated secret resource. Rotates an Okta user password with the SSWS token 
 ### Required
 
 - `name` (String) Rotated secret name
-- `rotated_username` (String) username to be rotated, if selected use-self-creds at rotator-creds-type, this username will try to rotate it's own password, if use-target-creds is selected, target credentials will be use to rotate the rotated-password (relevant only for rotator-type=password)
+- `rotated_username` (String) The Okta user whose password is rotated, with the credentials of the target
 - `rotator_type` (String) The rotator type. options: [password]
 - `target_name` (String) The Okta target name to associate
 
@@ -26,33 +26,28 @@ Okta rotated secret resource. Rotates an Okta user password with the SSWS token 
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `ara_enabled` (Boolean) Enable Agentic Runtime Authority
-- `authentication_credentials` (String) The credentials to connect with use-target-creds
-- `auto_rotate` (String) Whether to automatically rotate every --rotation-interval days, or disable existing automatic rotation
+- `authentication_credentials` (String) The credentials to connect with. options: [use-target-creds]
+- `auto_rotate` (String) Whether to automatically rotate every rotation_interval days, or disable existing automatic rotation
 - `custom_field` (Map of String, Sensitive) Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields. If omitted, the stored fields are kept; set to {} to remove them
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
-- `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
-- `enable_ai_quorum` (Boolean) Enable AI Quorum
-- `input_rule` (List of String) Password input rule definitions
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `keep_prev_version` (String) Whether to keep previous version [true/false]. If not set, use default according to account settings
 - `key` (String) The name of a key that is used to encrypt the secret value (if empty, the account default protectionKey key will be used)
 - `lock_on_read` (String) Lock this secret after each successful value read [true/false]
 - `lock_ttl` (String) Lock TTL in minutes
 - `max_versions` (String) Set the maximum number of versions, limited by the account settings defaults.
-- `output_rule` (List of String) Password output rule definitions
 - `password_length` (String) The length of the password to be generated
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `rotate_on_unlock` (String) Rotate this secret after it is unlocked [true/false]
-- `rotated_password` (String, Sensitive) rotated-username password (relevant only for rotator-type=password)
+- `rotated_password` (String, Sensitive) The current password of rotated_username
 - `rotated_password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) rotated_password (write-only, not stored in state). Requires Terraform 1.11+. Bump rotated_password_wo_version to change it.
 - `rotated_password_wo_version` (Number) Version trigger for rotated_password_wo. Increment to update the value.
 - `rotation_event_in` (List of String) How many days before the rotation of the item would you like to be notified
 - `rotation_hour` (Number) The Hour of the rotation in UTC
 - `rotation_interval` (String) The number of days to wait between every automatic rotation (1-365)
 - `skip_dry_run` (Boolean) Skip dry run
-- `tags` (Set of String) List of the tags attached to this secret. To specify multiple tags use argument multiple times: -t Tag1 -t Tag2
+- `tags` (Set of String) List of the tags attached to this secret
 - `use_capital_letters` (String) Specifies whether the generated temporary password must contain at least one uppercase character from the ISO basic Latin alphabet (A to Z). [true/false]
 - `use_lower_letters` (String) Specifies whether the generated temporary password must contain at least one lowercase character from the ISO basic Latin alphabet (a to z). [true/false]
 - `use_numbers` (String) Specifies whether the generated temporary password must contain at least one numeric character (0 to 9). [true/false]

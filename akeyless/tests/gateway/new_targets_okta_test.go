@@ -19,6 +19,9 @@ func TestCustomLLMTargetResource(t *testing.T) {
 			custom_llm_url = "https://llm.example.com/v1"
 			api_key        = "sk-test123"
 			description    = "Test Custom LLM target"
+			max_versions   = "5"
+			lock_on_read   = "true"
+			lock_ttl       = "30"
 		}
 	`, targetName, targetPath)
 
@@ -28,6 +31,8 @@ func TestCustomLLMTargetResource(t *testing.T) {
 			custom_llm_url = "https://llm2.example.com/v1"
 			api_key        = "sk-test456"
 			description    = "Updated Custom LLM target"
+			max_versions   = "6"
+			lock_on_read   = "false"
 		}
 	`, targetName, targetPath)
 

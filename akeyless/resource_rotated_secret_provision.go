@@ -66,7 +66,7 @@ func resourceRotatedSecretProvision() *schema.Resource {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Computed:    true,
-				Description: "Remote path for the private key (required when provision-keys is private-key on host targets)",
+				Description: "Remote path for the private key (required when provision_keys is private-key on host targets)",
 			},
 			"private_key_passphrase": {
 				Type:        schema.TypeString,

@@ -362,10 +362,12 @@ func resourceUscSecretImport(d *schema.ResourceData, m any) ([]*schema.ResourceD
 	client := *provider.client
 	token := *provider.token
 
-	uscName, secretName, err := extractUscNameAndSecretNameFromId(d.Id())
+	importId, awsAccountId, region := splitUscSecretImportId(d.Id())
+	uscName, secretName, err := extractUscNameAndSecretNameFromId(importId)
 	if err != nil {
 		return nil, err
 	}
+	d.SetId(importId)
 
 	targetType, err := getItemTargetType(d, m)
 	if err != nil {
@@ -380,6 +382,8 @@ func resourceUscSecretImport(d *schema.ResourceData, m any) ([]*schema.ResourceD
 		SecretId: secretName,
 		Token:    &token,
 	}
+	common.GetAkeylessPtr(&body.AwsAccountId, awsAccountId)
+	common.GetAkeylessPtr(&body.Region, region)
 
 	ctx := context.Background()
 	rOut, _, err := client.UscGet(ctx).Body(body).Execute()
@@ -387,8 +391,14 @@ func resourceUscSecretImport(d *schema.ResourceData, m any) ([]*schema.ResourceD
 		return nil, fmt.Errorf("usc secret not found: %w", err)
 	}
 
-	d.SetId(buildUscSecretId(uscName, secretName))
-
+	err = d.Set("aws_account_id", awsAccountId)
+	if err != nil {
+		return nil, err
+	}
+	err = d.Set("region", region)
+	if err != nil {
+		return nil, err
+	}
 	err = d.Set("usc_name", uscName)
 	if err != nil {
 		return nil, err
@@ -475,6 +485,17 @@ const uscSecretDelimiter string = "__"
 
 func buildUscSecretId(uscName, secretName string) string {
 	return strings.Join([]string{uscName, secretName}, uscSecretDelimiter)
+}
+
+// splitUscSecretImportId splits the import ID of a secret in an AWS Organization,
+// uscName__secretName__awsAccountId__region, into the resource ID, the account and the region.
+// Any other ID is returned as is.
+func splitUscSecretImportId(id string) (string, string, string) {
+	fields := strings.Split(id, uscSecretDelimiter)
+	if len(fields) != 4 {
+		return id, "", ""
+	}
+	return buildUscSecretId(fields[0], fields[1]), fields[2], fields[3]
 }
 
 func extractUscNameAndSecretNameFromId(id string) (string, string, error) {

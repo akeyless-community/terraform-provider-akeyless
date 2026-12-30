@@ -48,17 +48,17 @@ func resourceAnthropicTarget() *schema.Resource {
 			"wif_organization_id": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "Anthropic organization ID (UUID), required with use-gw-cloud-identity",
+				Description: "Anthropic organization ID (UUID), required with use_gw_cloud_identity",
 			},
 			"wif_service_account_id": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "Claude service account ID (svac_...), required with use-gw-cloud-identity",
+				Description: "Claude service account ID (svac_...), required with use_gw_cloud_identity",
 			},
 			"wif_federation_rule_id": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "Federation rule ID (fdrl_...), required with use-gw-cloud-identity",
+				Description: "Federation rule ID (fdrl_...), required with use_gw_cloud_identity",
 			},
 			"wif_workspace_id": {
 				Type:        schema.TypeString,

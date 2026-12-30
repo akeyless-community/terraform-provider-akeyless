@@ -32,10 +32,10 @@ Anthropic Target resource
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `use_gw_cloud_identity` (Boolean) Use the Gateway's cloud identity (Anthropic Workload Identity Federation) instead of an API key
 - `wif_azure_audience` (String) Identifier URI (api://<app-id>) of the Entra app registration for the Claude API audience, required with the azure source
-- `wif_federation_rule_id` (String) Federation rule ID (fdrl_...), required with use-gw-cloud-identity
+- `wif_federation_rule_id` (String) Federation rule ID (fdrl_...), required with use_gw_cloud_identity
 - `wif_identity_token_source` (String) Where the Gateway reads its identity token: file (default), kubernetes, gcp, aws or azure
-- `wif_organization_id` (String) Anthropic organization ID (UUID), required with use-gw-cloud-identity
-- `wif_service_account_id` (String) Claude service account ID (svac_...), required with use-gw-cloud-identity
+- `wif_organization_id` (String) Anthropic organization ID (UUID), required with use_gw_cloud_identity
+- `wif_service_account_id` (String) Claude service account ID (svac_...), required with use_gw_cloud_identity
 - `wif_workspace_id` (String) Workspace ID (wrkspc_...), needed only when the federation rule covers more than one workspace
 
 ### Read-Only

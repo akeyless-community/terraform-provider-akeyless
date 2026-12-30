@@ -2,6 +2,7 @@ package akeyless
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 
 	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
@@ -50,7 +51,6 @@ func resourceRotatedSecretAliCloud() *schema.Resource {
 			"rotator_type": {
 				Type:        schema.TypeString,
 				Required:    true,
-				ForceNew:    true,
 				Description: "The rotator type. options: [target/access-key]",
 				// The API accepts api-key as an alias of access-key.
 				DiffSuppressFunc: func(_, old, new string, _ *schema.ResourceData) bool {
@@ -60,21 +60,21 @@ func resourceRotatedSecretAliCloud() *schema.Resource {
 			"authentication_credentials": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "The credentials to connect with use-user-creds/use-target-creds",
+				Description: "The credentials to connect with. options: [use-user-creds/use-target-creds]",
 				Default:     aliCloudUseUserCreds,
 			},
 			"access_key_id": {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Computed:    true,
-				Description: "AliCloud RAM user AccessKey ID to rotate (relevant only for rotator-type=access-key). On create with authentication-credentials=use-target-creds it may be empty, then Akeyless creates the AccessKey on the RAM user of the target and manages it",
+				Description: "AliCloud RAM user AccessKey ID to rotate (relevant only for rotator_type = access-key). On create with authentication_credentials = use-target-creds it may be empty, then Akeyless creates the AccessKey on the RAM user of the target and manages it",
 			},
 			"access_key": {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Computed:    true,
 				Sensitive:   true,
-				Description: "AliCloud RAM user AccessKey secret to rotate (relevant only for rotator-type=access-key)",
+				Description: "AliCloud RAM user AccessKey secret to rotate (relevant only for rotator_type = access-key)",
 			},
 			"access_key_wo": {
 				Type:         schema.TypeString,
@@ -93,7 +93,7 @@ func resourceRotatedSecretAliCloud() *schema.Resource {
 			"auto_rotate": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "Whether to automatically rotate every --rotation-interval days, or disable existing automatic rotation [true/false]",
+				Description: "Whether to automatically rotate every rotation_interval days, or disable existing automatic rotation [true/false]",
 			},
 			"rotation_interval": {
 				Type:        schema.TypeString,
@@ -124,25 +124,13 @@ func resourceRotatedSecretAliCloud() *schema.Resource {
 			"grace_rotation_interval": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "The number of days to wait before deleting the old key (must be bigger than rotation-interval)",
+				Description: "The number of days to wait before deleting the old key (must be bigger than rotation_interval)",
 			},
 			"grace_rotation_timing": {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Computed:    true,
 				Description: "When to create the new version relative to the rotation date [after/before]",
-			},
-			"input_rule": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				Description: "Password input rule definitions",
-				Elem:        &schema.Schema{Type: schema.TypeString},
-			},
-			"output_rule": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				Description: "Password output rule definitions",
-				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
 			"key": {
 				Type:        schema.TypeString,
@@ -197,17 +185,10 @@ func resourceRotatedSecretAliCloud() *schema.Resource {
 				Optional:    true,
 				Description: "Whether to keep previous version [true/false]. If not set, use default according to account settings",
 			},
-			"ara_enabled": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
-			},
-			"enable_agentic_runtime_authority": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
-			},
-			"enable_ai_quorum": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable AI Quorum",
-			},
 			"skip_dry_run": {
-				Type: schema.TypeBool, Optional: true, Description: "Skip dry run",
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Skip dry run",
 			},
 		},
 	}
@@ -241,8 +222,6 @@ func resourceRotatedSecretAliCloudCreate(d *schema.ResourceData, m interface{}) 
 	common.GetAkeylessPtr(&body.GraceRotationHour, d.Get("grace_rotation_hour").(int))
 	common.GetAkeylessPtr(&body.GraceRotationInterval, d.Get("grace_rotation_interval").(string))
 	setAliCloudGraceRotationTiming(d, &body.GraceRotationTiming)
-	common.GetAkeylessPtr(&body.InputRule, common.ExpandStringList(d.Get("input_rule").([]interface{})))
-	common.GetAkeylessPtr(&body.OutputRule, common.ExpandStringList(d.Get("output_rule").([]interface{})))
 	common.GetAkeylessPtr(&body.Key, d.Get("key").(string))
 	common.GetAkeylessPtr(&body.Tags, common.ExpandStringList(d.Get("tags").(*schema.Set).List()))
 	common.GetAkeylessPtr(&body.DeleteProtection, d.Get("delete_protection").(string))
@@ -257,15 +236,6 @@ func resourceRotatedSecretAliCloudCreate(d *schema.ResourceData, m interface{}) 
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
-		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.AraEnabled, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAgenticRuntimeAuthority, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
-		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
@@ -440,9 +410,6 @@ func resourceRotatedSecretAliCloudRead(d *schema.ResourceData, m interface{}) er
 				return err
 			}
 		}
-		if err := setAgenticRulesReadFields(d, info.AgenticRules); err != nil {
-			return err
-		}
 	}
 
 	deleteProtectionVal := "false"
@@ -453,19 +420,15 @@ func resourceRotatedSecretAliCloudRead(d *schema.ResourceData, m interface{}) er
 	if err != nil {
 		return err
 	}
-	if itemOut.ItemCustomFieldsDetails != nil {
-		customFields := make(map[string]string)
-		for _, field := range itemOut.ItemCustomFieldsDetails {
-			if field.Name != nil && field.Value != nil {
-				customFields[*field.Name] = *field.Value
-			}
+	customFields := make(map[string]string)
+	for _, field := range itemOut.ItemCustomFieldsDetails {
+		if field.Name != nil && field.Value != nil {
+			customFields[*field.Name] = *field.Value
 		}
-		if len(customFields) > 0 {
-			err := d.Set("item_custom_fields", customFields)
-			if err != nil {
-				return err
-			}
-		}
+	}
+	err = d.Set("item_custom_fields", customFields)
+	if err != nil {
+		return err
 	}
 
 	rOut, res, err := client.RotatedSecretGetValue(ctx).Body(body).Execute()
@@ -501,6 +464,10 @@ func resourceRotatedSecretAliCloudRead(d *schema.ResourceData, m interface{}) er
 }
 
 func resourceRotatedSecretAliCloudUpdate(d *schema.ResourceData, m interface{}) error {
+	if err := common.GetErrorOnUpdateParam(d, []string{"rotator_type"}); err != nil {
+		return fmt.Errorf("can't update: %w", err)
+	}
+
 	provider := m.(*providerMeta)
 	client := *provider.client
 	token := *provider.token
@@ -542,8 +509,6 @@ func resourceRotatedSecretAliCloudUpdate(d *schema.ResourceData, m interface{}) 
 	common.GetAkeylessPtr(&body.GraceRotationHour, d.Get("grace_rotation_hour").(int))
 	common.GetAkeylessPtr(&body.GraceRotationInterval, d.Get("grace_rotation_interval").(string))
 	setAliCloudGraceRotationTiming(d, &body.GraceRotationTiming)
-	common.GetAkeylessPtr(&body.InputRule, common.ExpandStringList(d.Get("input_rule").([]interface{})))
-	common.GetAkeylessPtr(&body.OutputRule, common.ExpandStringList(d.Get("output_rule").([]interface{})))
 	common.GetAkeylessPtr(&body.Key, d.Get("key").(string))
 	common.GetAkeylessPtr(&body.DeleteProtection, d.Get("delete_protection").(string))
 	common.GetAkeylessPtr(&body.MaxVersions, d.Get("max_versions").(string))
@@ -558,15 +523,6 @@ func resourceRotatedSecretAliCloudUpdate(d *schema.ResourceData, m interface{}) 
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
-		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.AraEnabled, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAgenticRuntimeAuthority, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
-		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}

@@ -2,6 +2,7 @@ package akeyless
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 
 	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
@@ -44,26 +45,25 @@ func resourceRotatedSecretOkta() *schema.Resource {
 			"rotator_type": {
 				Type:        schema.TypeString,
 				Required:    true,
-				ForceNew:    true,
 				Description: "The rotator type. options: [password]",
 			},
 			"authentication_credentials": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "The credentials to connect with use-target-creds",
+				Description: "The credentials to connect with. options: [use-target-creds]",
 				Default:     "use-target-creds",
 			},
 			"rotated_username": {
 				Type:        schema.TypeString,
 				Required:    true,
-				Description: "username to be rotated, if selected use-self-creds at rotator-creds-type, this username will try to rotate it's own password, if use-target-creds is selected, target credentials will be use to rotate the rotated-password (relevant only for rotator-type=password)",
+				Description: "The Okta user whose password is rotated, with the credentials of the target",
 			},
 			"rotated_password": {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Computed:    true,
 				Sensitive:   true,
-				Description: "rotated-username password (relevant only for rotator-type=password)",
+				Description: "The current password of rotated_username",
 			},
 			"rotated_password_wo": {
 				Type:         schema.TypeString,
@@ -82,7 +82,7 @@ func resourceRotatedSecretOkta() *schema.Resource {
 			"auto_rotate": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "Whether to automatically rotate every --rotation-interval days, or disable existing automatic rotation",
+				Description: "Whether to automatically rotate every rotation_interval days, or disable existing automatic rotation",
 			},
 			"rotation_interval": {
 				Type:        schema.TypeString,
@@ -123,18 +123,6 @@ func resourceRotatedSecretOkta() *schema.Resource {
 				Computed:    true,
 				Description: "Specifies whether the generated temporary password must contain at least one special character. [true/false]",
 			},
-			"input_rule": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				Description: "Password input rule definitions",
-				Elem:        &schema.Schema{Type: schema.TypeString},
-			},
-			"output_rule": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				Description: "Password output rule definitions",
-				Elem:        &schema.Schema{Type: schema.TypeString},
-			},
 			"key": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -144,7 +132,7 @@ func resourceRotatedSecretOkta() *schema.Resource {
 			"tags": {
 				Type:        schema.TypeSet,
 				Optional:    true,
-				Description: "List of the tags attached to this secret. To specify multiple tags use argument multiple times: -t Tag1 -t Tag2",
+				Description: "List of the tags attached to this secret",
 				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
 			"delete_protection": {
@@ -194,18 +182,10 @@ func resourceRotatedSecretOkta() *schema.Resource {
 				Computed:    true,
 				Description: "Rotate this secret after it is unlocked [true/false]",
 			},
-
-			"ara_enabled": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
-			},
-			"enable_agentic_runtime_authority": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
-			},
-			"enable_ai_quorum": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable AI Quorum",
-			},
 			"skip_dry_run": {
-				Type: schema.TypeBool, Optional: true, Description: "Skip dry run",
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Skip dry run",
 			},
 		},
 	}
@@ -227,8 +207,6 @@ func resourceRotatedSecretOktaCreate(d *schema.ResourceData, m interface{}) erro
 	useLowerLetters := d.Get("use_lower_letters").(string)
 	useNumbers := d.Get("use_numbers").(string)
 	useSpecialCharacters := d.Get("use_special_characters").(string)
-	inputRule := common.ExpandStringList(d.Get("input_rule").([]interface{}))
-	outputRule := common.ExpandStringList(d.Get("output_rule").([]interface{}))
 	key := d.Get("key").(string)
 	autoRotate := d.Get("auto_rotate").(string)
 	rotationInterval := d.Get("rotation_interval").(string)
@@ -266,27 +244,18 @@ func resourceRotatedSecretOktaCreate(d *schema.ResourceData, m interface{}) erro
 	common.GetAkeylessPtr(&body.UseLowerLetters, useLowerLetters)
 	common.GetAkeylessPtr(&body.UseNumbers, useNumbers)
 	common.GetAkeylessPtr(&body.UseSpecialCharacters, useSpecialCharacters)
-	common.GetAkeylessPtr(&body.InputRule, inputRule)
-	common.GetAkeylessPtr(&body.OutputRule, outputRule)
 	common.GetAkeylessPtr(&body.DeleteProtection, deleteProtection)
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 	common.GetAkeylessPtr(&body.LockOnRead, lockOnRead)
 	common.GetAkeylessPtr(&body.LockTtl, lockTtl)
 	common.GetAkeylessPtr(&body.RotateOnUnlock, rotateOnUnlock)
-	common.GetAkeylessPtr(&body.ItemCustomFields, itemCustomFields)
+	if len(itemCustomFields) > 0 {
+		body.ItemCustomFields = &itemCustomFields
+	}
 	common.GetAkeylessPtr(&body.RotationEventIn, rotationEventIn)
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
-		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.AraEnabled, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAgenticRuntimeAuthority, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
-		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
@@ -471,19 +440,15 @@ func resourceRotatedSecretOktaRead(d *schema.ResourceData, m interface{}) error 
 		}
 	}
 
-	if itemOut.ItemCustomFieldsDetails != nil {
-		customFields := make(map[string]string)
-		for _, field := range itemOut.ItemCustomFieldsDetails {
-			if field.Name != nil && field.Value != nil {
-				customFields[*field.Name] = *field.Value
-			}
+	customFields := make(map[string]string)
+	for _, field := range itemOut.ItemCustomFieldsDetails {
+		if field.Name != nil && field.Value != nil {
+			customFields[*field.Name] = *field.Value
 		}
-		if len(customFields) > 0 {
-			err := d.Set("item_custom_fields", customFields)
-			if err != nil {
-				return err
-			}
-		}
+	}
+	err = d.Set("item_custom_fields", customFields)
+	if err != nil {
+		return err
 	}
 
 	rOut, res, err := client.RotatedSecretGetValue(ctx).Body(body).Execute()
@@ -516,11 +481,6 @@ func resourceRotatedSecretOktaRead(d *schema.ResourceData, m interface{}) error 
 		}
 	}
 
-	if itemOut.ItemGeneralInfo != nil {
-		if err = setAgenticRulesReadFields(d, itemOut.ItemGeneralInfo.AgenticRules); err != nil {
-			return err
-		}
-	}
 	if err = setRotatedSecretPasswordPolicyReadFields(d, itemOut.ItemGeneralInfo); err != nil {
 		return err
 	}
@@ -531,6 +491,9 @@ func resourceRotatedSecretOktaRead(d *schema.ResourceData, m interface{}) error 
 }
 
 func resourceRotatedSecretOktaUpdate(d *schema.ResourceData, m interface{}) error {
+	if err := common.GetErrorOnUpdateParam(d, []string{"rotator_type"}); err != nil {
+		return fmt.Errorf("can't update: %w", err)
+	}
 
 	provider := m.(*providerMeta)
 	client := *provider.client
@@ -544,8 +507,6 @@ func resourceRotatedSecretOktaUpdate(d *schema.ResourceData, m interface{}) erro
 	useLowerLetters := d.Get("use_lower_letters").(string)
 	useNumbers := d.Get("use_numbers").(string)
 	useSpecialCharacters := d.Get("use_special_characters").(string)
-	inputRule := common.ExpandStringList(d.Get("input_rule").([]interface{}))
-	outputRule := common.ExpandStringList(d.Get("output_rule").([]interface{}))
 	key := d.Get("key").(string)
 	autoRotate := d.Get("auto_rotate").(string)
 	rotationInterval := d.Get("rotation_interval").(string)
@@ -596,28 +557,19 @@ func resourceRotatedSecretOktaUpdate(d *schema.ResourceData, m interface{}) erro
 	common.GetAkeylessPtr(&body.UseLowerLetters, useLowerLetters)
 	common.GetAkeylessPtr(&body.UseNumbers, useNumbers)
 	common.GetAkeylessPtr(&body.UseSpecialCharacters, useSpecialCharacters)
-	common.GetAkeylessPtr(&body.InputRule, inputRule)
-	common.GetAkeylessPtr(&body.OutputRule, outputRule)
 	common.GetAkeylessPtr(&body.DeleteProtection, deleteProtection)
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 	common.GetAkeylessPtr(&body.KeepPrevVersion, keepPrevVersion)
 	common.GetAkeylessPtr(&body.LockOnRead, lockOnRead)
 	common.GetAkeylessPtr(&body.LockTtl, lockTtl)
 	common.GetAkeylessPtr(&body.RotateOnUnlock, rotateOnUnlock)
-	common.GetAkeylessPtr(&body.ItemCustomFields, itemCustomFields)
+	if len(itemCustomFields) > 0 {
+		body.ItemCustomFields = &itemCustomFields
+	}
 	common.GetAkeylessPtr(&body.RotationEventIn, rotationEventIn)
 
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
-		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.AraEnabled, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAgenticRuntimeAuthority, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
-		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}

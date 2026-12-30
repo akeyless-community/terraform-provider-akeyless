@@ -163,18 +163,6 @@ func resourceDynamicSecretAliCloud() *schema.Resource {
 				Computed:    true,
 				Description: "Specifies whether the generated temporary password must contain at least one special character. [true/false]",
 			},
-			"input_rule": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				Description: "Password input rule definitions",
-				Elem:        &schema.Schema{Type: schema.TypeString},
-			},
-			"output_rule": {
-				Type:        schema.TypeList,
-				Optional:    true,
-				Description: "Password output rule definitions",
-				Elem:        &schema.Schema{Type: schema.TypeString},
-			},
 			"encryption_key_name": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -206,20 +194,13 @@ func resourceDynamicSecretAliCloud() *schema.Resource {
 			"tags": {
 				Type:        schema.TypeSet,
 				Optional:    true,
-				Description: "List of the tags attached to this secret. To specify multiple tags use argument multiple times: -t Tag1 -t Tag2",
+				Description: "List of the tags attached to this secret",
 				Elem:        &schema.Schema{Type: schema.TypeString},
 			},
-			"ara_enabled": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
-			},
-			"enable_agentic_runtime_authority": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
-			},
-			"enable_ai_quorum": {
-				Type: schema.TypeBool, Optional: true, Description: "Enable AI Quorum",
-			},
 			"skip_dry_run": {
-				Type: schema.TypeBool, Optional: true, Description: "Skip dry run",
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Skip dry run",
 			},
 		},
 	}
@@ -258,8 +239,6 @@ func resourceDynamicSecretAliCloudCreate(d *schema.ResourceData, m interface{}) 
 	common.GetAkeylessPtr(&body.UseLowerLetters, d.Get("use_lower_letters").(string))
 	common.GetAkeylessPtr(&body.UseNumbers, d.Get("use_numbers").(string))
 	common.GetAkeylessPtr(&body.UseSpecialCharacters, d.Get("use_special_characters").(string))
-	common.GetAkeylessPtr(&body.InputRule, common.ExpandStringList(d.Get("input_rule").([]interface{})))
-	common.GetAkeylessPtr(&body.OutputRule, common.ExpandStringList(d.Get("output_rule").([]interface{})))
 	common.GetAkeylessPtr(&body.ProducerEncryptionKeyName, d.Get("encryption_key_name").(string))
 	common.GetAkeylessPtr(&body.CustomUsernameTemplate, d.Get("custom_username_template").(string))
 	common.GetAkeylessPtr(&body.DeleteProtection, d.Get("delete_protection").(string))
@@ -271,15 +250,6 @@ func resourceDynamicSecretAliCloudCreate(d *schema.ResourceData, m interface{}) 
 	}
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
-		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.AraEnabled, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAgenticRuntimeAuthority, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
-		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
@@ -431,19 +401,15 @@ func resourceDynamicSecretAliCloudRead(d *schema.ResourceData, m interface{}) er
 		}
 	}
 
-	if len(rOut.ItemCustomFieldsDetails) > 0 {
-		customFields := make(map[string]string)
-		for _, field := range rOut.ItemCustomFieldsDetails {
-			if field.Name != nil && field.Value != nil {
-				customFields[*field.Name] = *field.Value
-			}
+	customFields := make(map[string]string)
+	for _, field := range rOut.ItemCustomFieldsDetails {
+		if field.Name != nil && field.Value != nil {
+			customFields[*field.Name] = *field.Value
 		}
-		if len(customFields) > 0 {
-			err = d.Set("item_custom_fields", customFields)
-			if err != nil {
-				return err
-			}
-		}
+	}
+	err = d.Set("item_custom_fields", customFields)
+	if err != nil {
+		return err
 	}
 
 	if rOut.ItemTargetsAssoc != nil {
@@ -478,9 +444,6 @@ func resourceDynamicSecretAliCloudRead(d *schema.ResourceData, m interface{}) er
 				return err
 			}
 		}
-	}
-	if err = setAgenticRulesReadFields(d, rOut.AgenticRules); err != nil {
-		return err
 	}
 	if err = setDynamicSecretSkipDryRunReadField(d, rOut.SkipDryRun); err != nil {
 		return err
@@ -524,8 +487,6 @@ func resourceDynamicSecretAliCloudUpdate(d *schema.ResourceData, m interface{}) 
 	common.GetAkeylessPtr(&body.UseLowerLetters, d.Get("use_lower_letters").(string))
 	common.GetAkeylessPtr(&body.UseNumbers, d.Get("use_numbers").(string))
 	common.GetAkeylessPtr(&body.UseSpecialCharacters, d.Get("use_special_characters").(string))
-	common.GetAkeylessPtr(&body.InputRule, common.ExpandStringList(d.Get("input_rule").([]interface{})))
-	common.GetAkeylessPtr(&body.OutputRule, common.ExpandStringList(d.Get("output_rule").([]interface{})))
 	common.GetAkeylessPtr(&body.ProducerEncryptionKeyName, d.Get("encryption_key_name").(string))
 	common.GetAkeylessPtr(&body.CustomUsernameTemplate, d.Get("custom_username_template").(string))
 	common.GetAkeylessPtr(&body.DeleteProtection, d.Get("delete_protection").(string))
@@ -537,15 +498,6 @@ func resourceDynamicSecretAliCloudUpdate(d *schema.ResourceData, m interface{}) 
 	}
 	rawConfig := d.GetRawConfig()
 	if rawConfig.IsKnown() && !rawConfig.IsNull() {
-		if raw := rawConfig.GetAttr("ara_enabled"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.AraEnabled, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_agentic_runtime_authority"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAgenticRuntimeAuthority, raw.True())
-		}
-		if raw := rawConfig.GetAttr("enable_ai_quorum"); raw.IsKnown() && !raw.IsNull() {
-			common.GetAkeylessPtr(&body.EnableAiQuorum, raw.True())
-		}
 		if raw := rawConfig.GetAttr("skip_dry_run"); raw.IsKnown() && !raw.IsNull() {
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}

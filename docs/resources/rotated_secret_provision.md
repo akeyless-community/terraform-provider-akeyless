@@ -23,7 +23,7 @@ SSH key provisioning association between an SSH key-rotator rotated secret and a
 ### Optional
 
 - `private_key_passphrase` (String, Sensitive) Optional passphrase used to encrypt the private key file on the remote host. Removing it re-creates the association
-- `private_key_remote_path` (String) Remote path for the private key (required when provision-keys is private-key on host targets)
+- `private_key_remote_path` (String) Remote path for the private key (required when provision_keys is private-key on host targets)
 - `provision_keys` (String) Keys to provision: public-key (default) or private-key (also pushes the public key)
 - `provision_on_rotation` (Boolean) When true, provision keys to this target after a successful key rotation. Only supported for rotator type key-rotator. Defaults to true. Set false to turn it off.
 - `public_key_remote_path` (String) Remote path for the public key (defaults from the rotated secret)

@@ -2,6 +2,7 @@ package common
 
 import (
 	"fmt"
+	"maps"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
@@ -15,16 +16,27 @@ func CustomFieldSchema() *schema.Schema {
 		Sensitive:        true,
 		Elem:             &schema.Schema{Type: schema.TypeString},
 		Description:      "Additional custom fields stored with the item's login, e.g. otpauth=<TOTP seed>. On update, the fields replace all stored custom fields. If omitted, the stored fields are kept; set to {} to remove them",
-		DiffSuppressFunc: suppressUnsetCustomField,
+		DiffSuppressFunc: suppressCustomFieldDiff,
 	}
 }
 
-// suppressUnsetCustomField keeps the stored fields when the config does not set custom_field, so fields added
+// suppressCustomFieldDiff keeps the stored fields when the config does not set custom_field, so fields added
 // outside Terraform, like a TOTP seed, are not planned for removal. Computed cannot be used for this:
 // items without custom fields would always show a change.
-func suppressUnsetCustomField(_, _, _ string, d *schema.ResourceData) bool {
+// It also ignores fields with an empty value, because the API does not store them.
+func suppressCustomFieldDiff(_, _, _ string, d *schema.ResourceData) bool {
 	config := d.GetRawConfig()
-	return config.IsKnown() && !config.IsNull() && config.GetAttr("custom_field").IsNull()
+	if config.IsKnown() && !config.IsNull() && config.GetAttr("custom_field").IsNull() {
+		return true
+	}
+	stored, planned := d.GetChange("custom_field")
+	return maps.Equal(nonEmptyFields(stored), nonEmptyFields(planned))
+}
+
+func nonEmptyFields(raw interface{}) map[string]string {
+	fields := ExpandStringMap(raw.(map[string]interface{}))
+	maps.DeleteFunc(fields, func(_, value string) bool { return value == "" })
+	return fields
 }
 
 // CustomFieldForCreate returns the custom fields to send on create, or nil when none are set.

@@ -79,21 +79,25 @@ func resourceAliCloudTarget() *schema.Resource {
 			"max_versions": {
 				Type:        schema.TypeString,
 				Optional:    true,
+				Computed:    true,
 				Description: "Set the maximum number of versions, limited by the account settings defaults.",
 			},
 			"lock_on_read": {
 				Type:        schema.TypeString,
 				Optional:    true,
+				Computed:    true,
 				Description: "Lock this secret after each successful value read",
 			},
 			"lock_ttl": {
 				Type:        schema.TypeString,
 				Optional:    true,
+				Computed:    true,
 				Description: "Lock TTL in minutes",
 			},
 			"rotate_on_unlock": {
 				Type:        schema.TypeString,
 				Optional:    true,
+				Computed:    true,
 				Description: "Rotate this secret after it is unlocked",
 			},
 			"delete_protection": {
@@ -253,6 +257,9 @@ func resourceAliCloudTargetRead(d *schema.ResourceData, m interface{}) error {
 			return err
 		}
 	}
+	if err = common.SetTargetGeneralAttributes(d, rOut.Target.Attributes); err != nil {
+		return err
+	}
 
 	d.SetId(path)
 
@@ -326,9 +333,9 @@ func resourceAliCloudTargetDelete(d *schema.ResourceData, m interface{}) error {
 	}
 
 	ctx := context.Background()
-	_, _, err := client.TargetDelete(ctx).Body(deleteItem).Execute()
+	_, resp, err := client.TargetDelete(ctx).Body(deleteItem).Execute()
 	if err != nil {
-		return err
+		return common.HandleError("can't delete target", resp, err)
 	}
 
 	return nil

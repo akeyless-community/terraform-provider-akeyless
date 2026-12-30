@@ -234,6 +234,7 @@ func TestPkiResourceWithLocalGwScep(t *testing.T) {
 
 	name := "test-pki-resource-scep"
 	itemPath := testPath(name)
+	targetPath := testPath(name + "-azure-target")
 	resourceName := "akeyless_pki_cert_issuer." + name
 
 	config := fmt.Sprintf(`
@@ -263,6 +264,29 @@ func TestPkiResourceWithLocalGwScep(t *testing.T) {
 		}
 	`, name, itemPath, keyPath)
 
+	// the challenge type cannot be changed, so this replaces the issuer
+	configDynamic := fmt.Sprintf(`
+		resource "akeyless_target_azure" "scep" {
+			name 			= "%v"
+			tenant_id 		= "tenant"
+			client_id 		= "client"
+			client_secret 	= "secret"
+		}
+		resource "akeyless_pki_cert_issuer" "%v" {
+			name 					= "%v"
+			signer_key_name 		= "%v"
+			ttl                   	= "8760h"
+			gw_cluster_url 			= "http://localhost:8000"
+			allow_any_name        	= true
+			enable_scep 			= true
+			scep_challenge_type 	= "dynamic"
+			scep_azure_target 		= akeyless_target_azure.scep.name
+		}
+	`, targetPath, name, itemPath, keyPath)
+
+	// deleting the issuer keeps its generated RA key
+	t.Cleanup(func() { testutils.DeleteItemIfExists(t, itemPath+"-scep-ra-key") })
+
 	resource.Test(t, resource.TestCase{
 		ProviderFactories: providerFactories,
 		Steps: []resource.TestStep{
@@ -280,6 +304,16 @@ func TestPkiResourceWithLocalGwScep(t *testing.T) {
 					testutils.CheckItemExistsRemotely(itemPath),
 					resource.TestCheckResourceAttr(resourceName, "enable_scep", "false"),
 					resource.TestCheckResourceAttr(resourceName, "scep_challenge_type", "static"),
+				),
+			},
+			{
+				Config: configDynamic,
+				Check: resource.ComposeTestCheckFunc(
+					testutils.CheckItemExistsRemotely(itemPath),
+					resource.TestCheckResourceAttr(resourceName, "enable_scep", "true"),
+					resource.TestCheckResourceAttr(resourceName, "scep_challenge_type", "dynamic"),
+					resource.TestCheckResourceAttrPair(resourceName, "scep_azure_target", "akeyless_target_azure.scep", "name"),
+					resource.TestCheckResourceAttrSet(resourceName, "scep_ra_key_name"),
 				),
 			},
 		},

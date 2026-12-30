@@ -95,13 +95,37 @@ func TestRotatedSecretProvisionPassphraseRemovalReplaces(t *testing.T) {
 	require.False(t, diff.RequiresNew(), "a new passphrase is updated in place")
 }
 
-func TestRotatedSecretAliCloudRotatorTypeReplaces(t *testing.T) {
-	plan := func(rotatorType string) *terraform.InstanceDiff {
-		return planChange(t, resourceRotatedSecretAliCloud(), map[string]string{"name": "/x", "target_name": "/t", "rotator_type": "access-key"},
-			map[string]interface{}{"name": "/x", "target_name": "/t", "rotator_type": rotatorType})
+// The API cannot change the rotator type, so an update must fail and not be ignored.
+func TestRotatedSecretRotatorTypeChange(t *testing.T) {
+	token := "t"
+	meta := &providerMeta{client: akeyless_api.NewAPIClient(akeyless_api.NewConfiguration()).V2Api, token: &token}
+	attrs := map[string]string{"name": "/x", "target_name": "/t", "rotator_type": "access-key"}
+
+	for name, r := range map[string]*schema.Resource{"alicloud": resourceRotatedSecretAliCloud(), "okta": resourceRotatedSecretOkta()} {
+		t.Run(name, func(t *testing.T) {
+			diff := planChange(t, r, attrs, map[string]interface{}{
+				"name": "/x", "target_name": "/t", "rotator_type": "target", "rotated_username": "u",
+			})
+			require.False(t, diff.RequiresNew())
+			d, err := schema.InternalMap(r.Schema).Data(&terraform.InstanceState{ID: "/x", Attributes: attrs}, diff)
+			require.NoError(t, err)
+			require.ErrorContains(t, r.Update(d, meta), `update of "rotator_type" is not allowed`)
+			require.Equal(t, "access-key", d.Get("rotator_type"), "the state keeps the real value")
+		})
 	}
-	require.True(t, plan("target").RequiresNew())
-	require.False(t, plan("api-key").RequiresNew(), "api-key is an alias of access-key")
+
+	diff := planChange(t, resourceRotatedSecretAliCloud(), attrs, map[string]interface{}{
+		"name": "/x", "target_name": "/t", "rotator_type": "api-key",
+	})
+	require.NotContains(t, diff.Attributes, "rotator_type", "api-key is an alias of access-key")
+}
+
+func TestSplitUscSecretImportId(t *testing.T) {
+	id, account, region := splitUscSecretImportId("/usc__secret__123456789012__us-east-2")
+	require.Equal(t, []string{"/usc__secret", "123456789012", "us-east-2"}, []string{id, account, region})
+
+	id, account, region = splitUscSecretImportId("/usc__secret")
+	require.Equal(t, []string{"/usc__secret", "", ""}, []string{id, account, region})
 }
 
 func TestGenericACMERemovedSettings(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func sdkSyncTestResource() *schema.Resource {
+func helpersTestResource() *schema.Resource {
 	s := map[string]*schema.Schema{
 		"custom_field":                        CustomFieldSchema(),
 		"owner":                               AuthMethodOwnerSchema(),
@@ -25,13 +25,13 @@ func sdkSyncTestResource() *schema.Resource {
 
 // stored returns resource data whose state holds attrs and has no pending change.
 func stored(attrs map[string]string) *schema.ResourceData {
-	return sdkSyncTestResource().Data(&terraform.InstanceState{ID: "x", Attributes: attrs})
+	return helpersTestResource().Data(&terraform.InstanceState{ID: "x", Attributes: attrs})
 }
 
 // planned returns resource data for an update from the state attrs to the config cfg,
 // like Terraform passes to Update.
 func planned(t *testing.T, attrs map[string]string, cfg map[string]interface{}) *schema.ResourceData {
-	r := sdkSyncTestResource()
+	r := helpersTestResource()
 	state := &terraform.InstanceState{ID: "x", Attributes: attrs}
 	diff, err := r.SimpleDiff(context.Background(), state, terraform.NewResourceConfigRaw(cfg), nil)
 	require.NoError(t, err)
@@ -41,7 +41,7 @@ func planned(t *testing.T, attrs map[string]string, cfg map[string]interface{}) 
 }
 
 func TestCustomField_CreateSendsOnlyWhenSet(t *testing.T) {
-	d := sdkSyncTestResource().Data(nil)
+	d := helpersTestResource().Data(nil)
 	require.Nil(t, CustomFieldForCreate(d))
 
 	require.NoError(t, d.Set("custom_field", map[string]interface{}{"otpauth": "seed"}))
@@ -70,8 +70,43 @@ func TestSetCustomFieldFromValue(t *testing.T) {
 	require.Empty(t, d.Get("custom_field"), "fields cleared outside are seen")
 }
 
+func TestCustomField_EmptyValueShowsNoChange(t *testing.T) {
+	r := helpersTestResource()
+	hasChange := func(attrs map[string]string, fields map[string]interface{}) bool {
+		state := &terraform.InstanceState{ID: "x", Attributes: attrs}
+		diff, err := r.SimpleDiff(context.Background(), state, terraform.NewResourceConfigRaw(map[string]interface{}{"custom_field": fields}), nil)
+		require.NoError(t, err)
+		if diff == nil {
+			return false
+		}
+		_, changed := diff.Attributes["custom_field.%"]
+		return changed
+	}
+	state := map[string]string{"custom_field.%": "1", "custom_field.team": "blue"}
+	require.False(t, hasChange(state, map[string]interface{}{"team": "blue", "a": ""}))
+	require.False(t, hasChange(map[string]string{}, map[string]interface{}{"a": ""}))
+	require.True(t, hasChange(state, map[string]interface{}{"team": "blue", "a": "1"}))
+	require.True(t, hasChange(state, map[string]interface{}{}), "{} still removes the stored fields")
+}
+
+func TestSetTargetGeneralAttributes(t *testing.T) {
+	s := map[string]*schema.Schema{}
+	for _, k := range []string{"max_versions", "lock_on_read", "lock_ttl", "rotate_on_unlock"} {
+		s[k] = &schema.Schema{Type: schema.TypeString, Optional: true, Computed: true}
+	}
+	d := schema.TestResourceDataRaw(t, s, map[string]interface{}{"rotate_on_unlock": "true"})
+	require.NoError(t, SetTargetGeneralAttributes(d, map[string]interface{}{
+		"general": map[string]interface{}{"max_versions": float64(5), "lock_on_read": false, "lock_ttl": float64(30)},
+	}))
+	require.Equal(t, "5", d.Get("max_versions"))
+	require.Equal(t, "false", d.Get("lock_on_read"))
+	require.Equal(t, "30", d.Get("lock_ttl"))
+	require.Equal(t, "true", d.Get("rotate_on_unlock"), "a missing value is left as is")
+	require.NoError(t, SetTargetGeneralAttributes(d, nil))
+}
+
 func TestAuthMethodOwner(t *testing.T) {
-	d := sdkSyncTestResource().Data(nil)
+	d := helpersTestResource().Data(nil)
 	require.Nil(t, AuthMethodOwnerForCreate(d))
 
 	state := map[string]string{"owner": "team-a"}
@@ -107,7 +142,7 @@ func TestPortForwarding_ReadKeepsConfiguredSpelling(t *testing.T) {
 }
 
 func TestSetScim(t *testing.T) {
-	d := sdkSyncTestResource().Data(nil)
+	d := helpersTestResource().Data(nil)
 	require.NoError(t, SetScim(d, &akeyless_api.ScimSettings{
 		Enabled:        akeyless_api.PtrBool(true),
 		Endpoint:       akeyless_api.PtrString("private"),

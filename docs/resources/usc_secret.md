@@ -53,3 +53,15 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
+
+## Import
+
+Import is supported using the following syntax:
+
+The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
+
+```shell
+terraform import akeyless_usc_secret.example /full-usc-path/and-name-in-akeyless__secret-name
+# a secret in an AWS Organization: add the account ID and the region
+terraform import akeyless_usc_secret.example /full-usc-path/and-name-in-akeyless__secret-name__123456789012__us-east-2
+```
