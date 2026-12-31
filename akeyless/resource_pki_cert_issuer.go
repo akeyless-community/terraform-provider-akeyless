@@ -206,9 +206,10 @@ func resourcePKICertIssuer() *schema.Resource {
 				Description: "Set this to allow the cert issuer will expose a public CRL endpoint",
 			},
 			"create_private_crl": {
-				Type:        schema.TypeBool,
-				Optional:    true,
-				Description: "Set this to allow the issuer will expose a CRL endpoint in the Gateway",
+				Type:             schema.TypeBool,
+				Optional:         true,
+				DiffSuppressFunc: suppressPrivateCrlOfScep,
+				Description:      "Set this to allow the issuer will expose a CRL endpoint in the Gateway. Always enabled when SCEP is enabled",
 			},
 			"auto_renew": {
 				Type:        schema.TypeBool,
@@ -289,6 +290,17 @@ func resourcePKICertIssuer() *schema.Resource {
 			},
 		},
 	}
+}
+
+// suppressPrivateCrlOfScep ignores a stored create_private_crl = true while SCEP is enabled, because the server
+// always turns it on for SCEP. It reads the raw config, because d.Get returns the stored value of a removed enable_scep.
+func suppressPrivateCrlOfScep(_, old, _ string, d *schema.ResourceData) bool {
+	config := d.GetRawConfig()
+	if old != "true" || config.IsNull() || !config.IsKnown() {
+		return false
+	}
+	enableScep := config.GetAttr("enable_scep")
+	return !enableScep.IsNull() && enableScep.IsKnown() && enableScep.True()
 }
 
 func resourcePKICertIssuerCreate(d *schema.ResourceData, m interface{}) error {

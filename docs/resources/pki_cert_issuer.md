@@ -35,7 +35,7 @@ PKI Cert Issuer  resource
 - `client_flag` (Boolean) If set, certificates will be flagged for client auth use
 - `code_signing_flag` (Boolean) If set, certificates will be flagged for code signing use
 - `country` (String) A comma-separated list of countries that will be set in the issued certificate
-- `create_private_crl` (Boolean) Set this to allow the issuer will expose a CRL endpoint in the Gateway
+- `create_private_crl` (Boolean) Set this to allow the issuer will expose a CRL endpoint in the Gateway. Always enabled when SCEP is enabled
 - `create_private_ocsp` (Boolean) Set this to enable an OCSP endpoint in the Gateway and include its URL in AIA
 - `create_public_crl` (Boolean) Set this to allow the cert issuer will expose a public CRL endpoint
 - `create_public_ocsp` (Boolean) Set this to enable a public OCSP endpoint and include its URL in AIA (served by UAM and includes account id)

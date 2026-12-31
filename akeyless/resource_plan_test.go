@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/stretchr/testify/require"
@@ -64,6 +65,27 @@ func TestPkiCertIssuerScepTargetIgnoresLeadingSlash(t *testing.T) {
 	}
 	require.Nil(t, change("/azure-target"))
 	require.True(t, change("/other-target").RequiresNew)
+}
+
+// The server always turns on the private CRL of a SCEP issuer.
+func TestPkiCertIssuerScepPrivateCrl(t *testing.T) {
+	crlChange := func(scep cty.Value) bool {
+		state := &terraform.InstanceState{
+			ID:         "/x",
+			Attributes: map[string]string{"name": "/x", "ttl": "300", "enable_scep": "true", "create_private_crl": "true"},
+			RawConfig:  cty.ObjectVal(map[string]cty.Value{"enable_scep": scep}),
+		}
+		cfg := map[string]interface{}{"name": "/x", "ttl": "300"}
+		if !scep.IsNull() {
+			cfg["enable_scep"] = scep.True()
+		}
+		diff, err := resourcePKICertIssuer().SimpleDiff(context.Background(), state, terraform.NewResourceConfigRaw(cfg), nil)
+		require.NoError(t, err)
+		return diff != nil && diff.Attributes["create_private_crl"] != nil
+	}
+	require.False(t, crlChange(cty.True))
+	require.True(t, crlChange(cty.False), "turning SCEP off turns the CRL off")
+	require.True(t, crlChange(cty.NullVal(cty.Bool)), "removing enable_scep turns the CRL off")
 }
 
 func TestAuthMethodScimPlan(t *testing.T) {
