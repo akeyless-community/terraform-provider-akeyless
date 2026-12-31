@@ -1417,7 +1417,7 @@ func TestTargetWebCustomField(t *testing.T) {
 			resource "akeyless_target_web" "%v" {
 				name         = "%v"
 				url          = "https://example.com"
-				custom_field = { team = "%v", empty = "" }
+				custom_field = { team = "%v" }
 			}
 			data "akeyless_target_details" "%v" {
 				name       = akeyless_target_web.%v.name

@@ -408,14 +408,14 @@ func resourcePKICertIssuerCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.ScepPassword, scepPassword)
 	common.GetAkeylessPtr(&body.ScepAzureTarget, scepAzureTarget)
 
-	_, resp, err := client.CreatePKICertIssuer(ctx).Body(body).Execute()
+	out, resp, err := client.CreatePKICertIssuer(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("failed to create pki cert issuer", resp, err)
 	}
 
 	d.SetId(name)
 
-	return nil
+	return d.Set("scep_ra_key_name", out.GetRaKeyName())
 }
 
 func resourcePKICertIssuerRead(d *schema.ResourceData, m interface{}) error {

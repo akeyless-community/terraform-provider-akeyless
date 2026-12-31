@@ -23,7 +23,7 @@ func CustomFieldSchema() *schema.Schema {
 // suppressCustomFieldDiff keeps the stored fields when the config does not set custom_field, so fields added
 // outside Terraform, like a TOTP seed, are not planned for removal. Computed cannot be used for this:
 // items without custom fields would always show a change.
-// It also ignores fields with an empty value, because the API does not store them.
+// It also ignores fields with an empty value, because the API does not store them on rotated secrets.
 func suppressCustomFieldDiff(_, _, _ string, d *schema.ResourceData) bool {
 	config := d.GetRawConfig()
 	if config.IsKnown() && !config.IsNull() && config.GetAttr("custom_field").IsNull() {

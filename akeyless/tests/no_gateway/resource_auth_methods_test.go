@@ -592,16 +592,8 @@ func TestAuthMethodOidcResource(t *testing.T) {
 	name := "test_auth_method_oidc"
 	path := testPath("auth_method_oidc")
 	testutils.DeleteAuthMethod(path, "oidc")
-	bearerPath := testPath("auth_method_oidc_bearer")
-	testutils.DeleteAuthMethod(bearerPath, "api_key")
 
-	bearer := fmt.Sprintf(`
-		resource "akeyless_auth_method_api_key" "bearer" {
-			name = "%v"
-		}
-	`, bearerPath)
-
-	config := bearer + fmt.Sprintf(`
+	config := fmt.Sprintf(`
 		resource "akeyless_auth_method_oidc" "%v" {
 			name 					= "%v"
 			description 			= "test oidc auth method"
@@ -618,12 +610,9 @@ func TestAuthMethodOidcResource(t *testing.T) {
 			allowed_redirect_uri 	= ["https://localhost/callback"]
 			audience 				= "test-audience"
 			subclaims_delimiters 	= [","]
-			scim_enabled 			= "true"
-			scim_endpoint 			= "public"
-			scim_bearer_access_id 	= akeyless_auth_method_api_key.bearer.access_id
 		}
 	`, name, path)
-	configUpdate := bearer + fmt.Sprintf(`
+	configUpdate := fmt.Sprintf(`
 		resource "akeyless_auth_method_oidc" "%v" {
 			name 					= "%v"
 			description 			= "updated oidc auth method"
@@ -640,9 +629,6 @@ func TestAuthMethodOidcResource(t *testing.T) {
 			allowed_redirect_uri 	= ["https://localhost/callback", "https://localhost/callback2"]
 			audience 				= "test-audience-updated"
 			subclaims_delimiters 	= [",", ";"]
-			scim_enabled 			= "false"
-			scim_endpoint 			= "public"
-			scim_bearer_access_id 	= akeyless_auth_method_api_key.bearer.access_id
 		}
 	`, name, path)
 
@@ -661,9 +647,6 @@ func TestAuthMethodOidcResource(t *testing.T) {
 					resource.TestCheckResourceAttr("akeyless_auth_method_oidc."+name, "allowed_redirect_uri.0", "https://localhost/callback"),
 					resource.TestCheckResourceAttr("akeyless_auth_method_oidc."+name, "audience", "test-audience"),
 					resource.TestCheckResourceAttr("akeyless_auth_method_oidc."+name, "subclaims_delimiters.0", ","),
-					resource.TestCheckResourceAttr("akeyless_auth_method_oidc."+name, "scim_enabled", "true"),
-					resource.TestCheckResourceAttr("akeyless_auth_method_oidc."+name, "scim_endpoint", "public"),
-					resource.TestCheckResourceAttrPair("akeyless_auth_method_oidc."+name, "scim_bearer_access_id", "akeyless_auth_method_api_key.bearer", "access_id"),
 					resource.TestCheckResourceAttrSet("akeyless_auth_method_oidc."+name, "access_id"),
 				),
 			},
@@ -678,7 +661,6 @@ func TestAuthMethodOidcResource(t *testing.T) {
 					resource.TestCheckResourceAttr("akeyless_auth_method_oidc."+name, "allowed_redirect_uri.#", "2"),
 					resource.TestCheckResourceAttr("akeyless_auth_method_oidc."+name, "audience", "test-audience-updated"),
 					resource.TestCheckResourceAttr("akeyless_auth_method_oidc."+name, "subclaims_delimiters.#", "2"),
-					resource.TestCheckResourceAttr("akeyless_auth_method_oidc."+name, "scim_enabled", "false"),
 					resource.TestCheckResourceAttrSet("akeyless_auth_method_oidc."+name, "access_id"),
 				),
 			},
@@ -687,6 +669,54 @@ func TestAuthMethodOidcResource(t *testing.T) {
 				ImportState:             true,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"client_secret", "jwt_ttl"},
+			},
+		},
+	})
+}
+
+// TestAuthMethodOidcScim enables SCIM provisioning on an OIDC auth method, then turns it off.
+// It is not part of TestAuthMethodOidcResource, which changes unique_identifier: the server refuses that while SCIM is on.
+func TestAuthMethodOidcScim(t *testing.T) {
+	name := "test_auth_method_oidc_scim"
+	path := testPath(name)
+	bearerPath := testPath(name + "_bearer")
+	testutils.DeleteAuthMethod(path, "oidc")
+	testutils.DeleteAuthMethod(bearerPath, "api_key")
+	res := "akeyless_auth_method_oidc." + name
+
+	config := func(enabled string) string {
+		return fmt.Sprintf(`
+			resource "akeyless_auth_method_api_key" "bearer" {
+				name = "%v"
+			}
+			resource "akeyless_auth_method_oidc" "%v" {
+				name                  = "%v"
+				unique_identifier     = "email"
+				client_secret         = "test-client-secret"
+				issuer                = "https://dev-9yl2unqy.us.auth0.com/"
+				client_id             = "trst-ci"
+				scim_enabled          = "%v"
+				scim_endpoint         = "public"
+				scim_bearer_access_id = akeyless_auth_method_api_key.bearer.access_id
+			}
+		`, bearerPath, name, path, enabled)
+	}
+
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		CheckDestroy:      testutils.CheckAuthMethodDestroyed,
+		Steps: []resource.TestStep{
+			{
+				Config: config("true"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(res, "scim_enabled", "true"),
+					resource.TestCheckResourceAttr(res, "scim_endpoint", "public"),
+					resource.TestCheckResourceAttrPair(res, "scim_bearer_access_id", "akeyless_auth_method_api_key.bearer", "access_id"),
+				),
+			},
+			{
+				Config: config("false"),
+				Check:  resource.TestCheckResourceAttr(res, "scim_enabled", "false"),
 			},
 		},
 	})
