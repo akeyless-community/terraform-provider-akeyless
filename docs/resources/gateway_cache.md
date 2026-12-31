@@ -18,6 +18,7 @@ Cache settings
 ### Optional
 
 - `backup_interval` (String) Secure backup interval in minutes. To ensure service continuity in case of power cycle and network outage secrets will be backed up periodically per backup interval
+- `cache_item_metadata` (String) Serve item metadata (describe-item and classic key details) from an on-demand cache, refreshed after the minimum fetching interval [true/false]
 - `enable_cache` (String) Enable cache [true/false]
 - `enable_proactive` (String) Enable proactive caching [true/false]
 - `minimum_fetch_interval` (String) When using Cache or/and Proactive Cache, additional secrets will be fetched upon requesting a secret, based on the requestor's access policy. Define minimum fetching interval to avoid over fetching in a given time frame
@@ -40,5 +41,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

@@ -103,10 +103,16 @@ func resourceDynamicSecretGke() *schema.Resource {
 				Optional:    true,
 				Description: "The K8s cluster endpoint URL",
 			},
+			"secure_access_allow_port_forwarding": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Enable Port forwarding while using CLI access.",
+			},
 			"secure_access_allow_port_forwading": {
 				Type:        schema.TypeBool,
 				Optional:    true,
 				Description: "Enable Port forwarding while using CLI access.",
+				Deprecated:  "use secure_access_allow_port_forwarding instead",
 			},
 			"secure_access_certificate_issuer": {
 				Type:        schema.TypeString,
@@ -168,7 +174,7 @@ func resourceDynamicSecretGkeCreate(d *schema.ResourceData, m interface{}) error
 	tags := common.ExpandStringList(tagsSet.List())
 	secureAccessEnable := d.Get("secure_access_enable").(string)
 	secureAccessClusterEndpoint := d.Get("secure_access_cluster_endpoint").(string)
-	secureAccessAllowPortForwading := d.Get("secure_access_allow_port_forwading").(bool)
+	secureAccessAllowPortForwading := common.PortForwardingFromConfig(d)
 	secureAccessCertificateIssuer := d.Get("secure_access_certificate_issuer").(string)
 	if secureAccessCertificateIssuer == "" {
 		secureAccessCertificateIssuer = d.Get("secure_access_bastion_issuer").(string)
@@ -201,6 +207,7 @@ func resourceDynamicSecretGkeCreate(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.SecureAccessEnable, secureAccessEnable)
 	common.GetAkeylessPtr(&body.SecureAccessClusterEndpoint, secureAccessClusterEndpoint)
 	common.GetAkeylessPtr(&body.SecureAccessAllowPortForwading, secureAccessAllowPortForwading)
+	common.GetAkeylessPtr(&body.SecureAccessAllowPortForwarding, secureAccessAllowPortForwading)
 	common.GetAkeylessPtr(&body.SecureAccessCertificateIssuer, secureAccessCertificateIssuer)
 	common.GetAkeylessPtr(&body.SecureAccessDelay, secureAccessDelay)
 	common.GetAkeylessPtr(&body.SecureAccessWeb, secureAccessWeb)
@@ -361,7 +368,7 @@ func resourceDynamicSecretGkeUpdate(d *schema.ResourceData, m interface{}) error
 	tags := common.ExpandStringList(tagsSet.List())
 	secureAccessEnable := d.Get("secure_access_enable").(string)
 	secureAccessClusterEndpoint := d.Get("secure_access_cluster_endpoint").(string)
-	secureAccessAllowPortForwading := d.Get("secure_access_allow_port_forwading").(bool)
+	secureAccessAllowPortForwading := common.PortForwardingFromConfig(d)
 	secureAccessCertificateIssuer := d.Get("secure_access_certificate_issuer").(string)
 	if secureAccessCertificateIssuer == "" {
 		secureAccessCertificateIssuer = d.Get("secure_access_bastion_issuer").(string)
@@ -394,6 +401,7 @@ func resourceDynamicSecretGkeUpdate(d *schema.ResourceData, m interface{}) error
 	common.GetAkeylessPtr(&body.SecureAccessEnable, secureAccessEnable)
 	common.GetAkeylessPtr(&body.SecureAccessClusterEndpoint, secureAccessClusterEndpoint)
 	common.GetAkeylessPtr(&body.SecureAccessAllowPortForwading, secureAccessAllowPortForwading)
+	common.GetAkeylessPtr(&body.SecureAccessAllowPortForwarding, secureAccessAllowPortForwading)
 	common.GetAkeylessPtr(&body.SecureAccessCertificateIssuer, secureAccessCertificateIssuer)
 	common.GetAkeylessPtr(&body.SecureAccessDelay, secureAccessDelay)
 	common.GetAkeylessPtr(&body.SecureAccessWeb, secureAccessWeb)

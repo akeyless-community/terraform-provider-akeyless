@@ -22,6 +22,7 @@ func resourceAuthMethodLdap() *schema.Resource {
 			State: resourceAuthMethodLdapImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"owner": common.AuthMethodOwnerSchema(),
 			"name": {
 				Type:             schema.TypeString,
 				Required:         true,
@@ -173,6 +174,7 @@ func resourceAuthMethodLdapCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.UniqueIdentifier, uniqueIdentifier)
 	common.GetAkeylessPtr(&body.GenKey, genKey)
 
+	body.Owner = common.AuthMethodOwnerForCreate(d)
 	rOut, resp, err := client.AuthMethodCreateLdap(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create auth method ldap", resp, err)
@@ -214,6 +216,9 @@ func resourceAuthMethodLdapRead(d *schema.ResourceData, m interface{}) error {
 	rOut, res, err := client.AuthMethodGet(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "failed to get value", res, err)
+	}
+	if err := d.Set("owner", rOut.GetOwner()); err != nil {
+		return err
 	}
 
 	if rOut.Description != nil {
@@ -375,6 +380,7 @@ func resourceAuthMethodLdapUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.PublicKeyData, publicKeyData)
 	common.GetAkeylessPtr(&body.GenKey, genKey)
 
+	body.Owner = common.AuthMethodOwnerForUpdate(d)
 	rOut, resp, err := client.AuthMethodUpdateLdap(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update auth method ldap", resp, err)

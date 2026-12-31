@@ -1,9 +1,12 @@
 package gateway
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
+	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
+	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/common"
 	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/tests/testutils"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
@@ -245,6 +248,58 @@ func TestRotatedSecretCassandraResource(t *testing.T) {
 	testutils.TestItemResource(t, providerFactories, rsPath, config, configUpdate)
 }
 
+// TestRotatedSecretCustomFieldReadBack changes custom_field outside of Terraform: read sees it and plan sets it back.
+func TestRotatedSecretCustomFieldReadBack(t *testing.T) {
+	testutils.SkipIfNoGateway(t)
+
+	targetPath := testPath("test-target-custom-field")
+	testutils.CreateTargetByType(t, targetPath, "web_target_details", map[string]any{"url": "http://127.0.0.1:51790/sync/rotate"})
+	t.Cleanup(func() {
+		testutils.DeleteTarget(t, targetPath)
+	})
+
+	rsName := "test-rs-custom-field"
+	rsPath := testPath(rsName)
+	resourceName := "akeyless_rotated_secret_custom." + rsName
+
+	config := fmt.Sprintf(`
+		resource "akeyless_rotated_secret_custom" "%v" {
+			name 			= "%v"
+			target_name 	= "%v"
+			custom_payload 	= "payload1"
+			custom_field 	= { team = "blue" }
+		}
+	`, rsName, rsPath, targetPath)
+
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check:  resource.TestCheckResourceAttr(resourceName, "custom_field.team", "blue"),
+			},
+			{
+				PreConfig: func() {
+					client, token := testutils.PrepareClient(t)
+					body := akeyless_api.RotatedSecretUpdateCustom{Name: rsPath, Token: &token, CustomField: &map[string]string{"team": "red"}}
+					body.CustomPayload = akeyless_api.PtrString("payload1")
+					_, resp, err := client.RotatedSecretUpdateCustom(context.Background()).Body(body).Execute()
+					if err != nil {
+						t.Fatal(common.HandleError("can't update rotated secret for test", resp, err))
+					}
+				},
+				Config:             config,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+			{
+				Config: config,
+				Check:  resource.TestCheckResourceAttr(resourceName, "custom_field.team", "blue"),
+			},
+		},
+	})
+}
+
 func TestRotatedSecretCustomResource(t *testing.T) {
 
 	testutils.SkipIfNoGateway(t)
@@ -334,6 +389,8 @@ func TestRotatedSecretCustomResource(t *testing.T) {
 }
 
 func TestRotatedSecretDockerhubResource(t *testing.T) {
+	// The server rejects create since ASM-23282: Docker Hub no longer supports password changes via its API.
+	t.Skip("skipping: Docker Hub rotated secrets can no longer be created")
 
 	testutils.SkipIfNoGateway(t)
 

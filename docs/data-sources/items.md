@@ -19,6 +19,10 @@ Get items data source
 
 - `path` (String) The path where the items are stored.
 
+### Optional
+
+- `ai_connector_only` (Boolean) Filter by items that are AI connectors. Folders under the path are still listed
+
 ### Read-Only
 
 - `id` (String) The ID of this resource.
@@ -35,5 +39,3 @@ Read-Only:
 - `last_version` (Number)
 - `name` (String)
 - `type` (String)
-
-

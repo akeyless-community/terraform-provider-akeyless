@@ -483,6 +483,8 @@ func TestTargetDataSourceSSH(t *testing.T) {
 
 	testutils.CreateTargetByType(t, targetPath, targetDetailsType, expect)
 	defer testutils.DeleteTarget(t, targetPath)
+	// The server derives the auth type from the credentials given; it is not an input.
+	expect["auth_type"] = "password"
 
 	config := fmt.Sprintf(`
 		data "akeyless_target_details" "%v" {

@@ -26,6 +26,7 @@ func resourceRotatedSecretSplunk() *schema.Resource {
 			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("splunk_token"), cty.GetAttrPath("splunk_token_wo")),
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -298,6 +299,7 @@ func resourceRotatedSecretSplunkCreate(d *schema.ResourceData, m interface{}) er
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.RotatedSecretCreateSplunk(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create rotated secret", resp, err)
@@ -439,6 +441,9 @@ func resourceRotatedSecretSplunkRead(d *schema.ResourceData, m interface{}) erro
 	rOut, res, err := client.RotatedSecretGetValue(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "can't get rotated secret value", res, err)
+	}
+	if err := common.SetCustomFieldFromValue(d, rOut["value"]); err != nil {
+		return err
 	}
 
 	val, ok := rOut["value"]
@@ -607,6 +612,7 @@ func resourceRotatedSecretSplunkUpdate(d *schema.ResourceData, m interface{}) er
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.RotatedSecretUpdateSplunk(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update rotated secret", resp, err)

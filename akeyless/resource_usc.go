@@ -71,6 +71,12 @@ func resourceUsc() *schema.Resource {
 				ForceNew:    true,
 				Description: "GCP Organization ID (Relevant only for GCP targets with folder or organization scope)",
 			},
+			"aws_organization_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				ForceNew:    true,
+				Description: "The AWS Organization ID to use for a multi-account connector. Requires a target in the AWS Management Account or a delegated administrator account",
+			},
 			"usc_prefix": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -124,6 +130,7 @@ func resourceUscCreate(d *schema.ResourceData, m any) error {
 	gcpScope := d.Get("gcp_scope").(string)
 	gcpFolderId := d.Get("gcp_folder_id").(string)
 	gcpOrganizationId := d.Get("gcp_organization_id").(string)
+	awsOrganizationId := d.Get("aws_organization_id").(string)
 	uscPrefix := d.Get("usc_prefix").(string)
 	usePrefixAsFilter := d.Get("use_prefix_as_filter").(string)
 	description := d.Get("description").(string)
@@ -143,6 +150,7 @@ func resourceUscCreate(d *schema.ResourceData, m any) error {
 	common.GetAkeylessPtr(&body.GcpScope, gcpScope)
 	common.GetAkeylessPtr(&body.GcpFolderId, gcpFolderId)
 	common.GetAkeylessPtr(&body.GcpOrganizationId, gcpOrganizationId)
+	common.GetAkeylessPtr(&body.AwsOrganizationId, awsOrganizationId)
 	common.GetAkeylessPtr(&body.UscPrefix, uscPrefix)
 	common.GetAkeylessPtr(&body.UsePrefixAsFilter, usePrefixAsFilter)
 	common.GetAkeylessPtr(&body.Description, description)
@@ -274,6 +282,12 @@ func resourceUscRead(d *schema.ResourceData, m any) error {
 				}
 				if gcpOrganizationID, ok := attr["gcp_organization_id"]; ok {
 					err := d.Set("gcp_organization_id", gcpOrganizationID)
+					if err != nil {
+						return err
+					}
+				}
+				if awsOrganizationID, ok := attr["aws_organization_id"]; ok {
+					err := d.Set("aws_organization_id", awsOrganizationID)
 					if err != nil {
 						return err
 					}

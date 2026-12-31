@@ -3,12 +3,12 @@
 page_title: "akeyless_rotated_secret_dockerhub Resource - terraform-provider-akeyless"
 subcategory: ""
 description: |-
-  Dockerhub rotated secret resource
+  Dockerhub rotated secret resource. Deprecated: use akeyless_dynamic_secret_dockerhub instead
 ---
 
 # akeyless_rotated_secret_dockerhub (Resource)
 
-Dockerhub rotated secret resource
+Dockerhub rotated secret resource. Deprecated: use akeyless_dynamic_secret_dockerhub instead
 
 
 

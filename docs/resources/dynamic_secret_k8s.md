@@ -21,6 +21,8 @@ Native Kubernetes Service dynamic secret resource
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `custom_username_template` (String) Customize how temporary usernames are generated using go template
 - `delete_protection` (String) Protection from accidental deletion of this item [true/false]
@@ -31,12 +33,12 @@ Native Kubernetes Service dynamic secret resource
 - `item_custom_fields` (Map of String) Additional custom fields to associate with the item
 - `k8s_allowed_namespaces` (String) Comma-separated list of allowed K8S namespaces for the generated ServiceAccount (relevant only for k8s-service-account-type=dynamic).
 - `k8s_cluster_ca_cert` (String, Sensitive) K8S cluster CA certificate
-- `k8s_cluster_ca_cert_wo` (String, Sensitive) K8S cluster CA certificate (write-only, not stored in state). Requires Terraform 1.11+. Bump k8s_cluster_ca_cert_wo_version to change it.
+- `k8s_cluster_ca_cert_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) K8S cluster CA certificate (write-only, not stored in state). Requires Terraform 1.11+. Bump k8s_cluster_ca_cert_wo_version to change it.
 - `k8s_cluster_ca_cert_wo_version` (Number) Version trigger for k8s_cluster_ca_cert_wo. Increment to update the password.
 - `k8s_cluster_endpoint` (String) K8S cluster URL endpoint
 - `k8s_cluster_name` (String) K8S cluster name
 - `k8s_cluster_token` (String, Sensitive) K8S cluster Bearer token
-- `k8s_cluster_token_wo` (String, Sensitive) K8S cluster Bearer token (write-only, not stored in state). Requires Terraform 1.11+. Bump k8s_cluster_token_wo_version to change it.
+- `k8s_cluster_token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) K8S cluster Bearer token (write-only, not stored in state). Requires Terraform 1.11+. Bump k8s_cluster_token_wo_version to change it.
 - `k8s_cluster_token_wo_version` (Number) Version trigger for k8s_cluster_token_wo. Increment to update the password.
 - `k8s_namespace` (String) K8S Namespace where the ServiceAccount exists.
 - `k8s_predefined_role_name` (String) The pre-existing Role or ClusterRole name to bind the generated ServiceAccount to (relevant only for k8s-service-account-type=dynamic).
@@ -46,7 +48,8 @@ Native Kubernetes Service dynamic secret resource
 - `k8s_service_account` (String) K8S ServiceAccount to extract token from.
 - `k8s_service_account_type` (String) K8S ServiceAccount type [fixed, dynamic].
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
-- `secure_access_allow_port_forwading` (Boolean) Enable Port forwarding while using CLI access
+- `secure_access_allow_port_forwading` (Boolean, Deprecated) Enable Port forwarding while using CLI access
+- `secure_access_allow_port_forwarding` (Boolean) Enable Port forwarding while using CLI access
 - `secure_access_bastion_issuer` (String, Deprecated) Path to the SSH Certificate Issuer for your Akeyless Bastion
 - `secure_access_certificate_issuer` (String) Path to the SSH Certificate Issuer for your Akeyless Secure Access
 - `secure_access_cluster_endpoint` (String) The K8s cluster endpoint URL
@@ -76,5 +79,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

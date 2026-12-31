@@ -105,6 +105,52 @@ func TestJwtLogin_BlockValueWinsOverEnvVar(t *testing.T) {
 	}
 }
 
+// A JWT read with file() usually ends with a newline, which the server rejects.
+func TestJwtLogin_TrimsWhitespace(t *testing.T) {
+	jwtBlock := func(jwt string) map[string]interface{} {
+		return map[string]interface{}{
+			"jwt_login": []interface{}{map[string]interface{}{"access_id": "p-1", "jwt": jwt}},
+		}
+	}
+
+	tests := map[string]struct {
+		raw map[string]interface{}
+		env string
+	}{
+		"newline in block":         {raw: jwtBlock("a.b.c\n")},
+		"windows newline in block": {raw: jwtBlock(" a.b.c\r\n")},
+		"clean value in block":     {raw: jwtBlock("a.b.c")},
+		"newline in env, block":    {raw: jwtBlock(""), env: "a.b.c\n"},
+		"newline in env, no block": {raw: map[string]interface{}{}, env: "a.b.c\n"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("AKEYLESS_ACCESS_ID", "p-1")
+			t.Setenv("AKEYLESS_ACCESS_KEY", "")
+			t.Setenv("AKEYLESS_AUTH_JWT", tt.env)
+
+			authBody, err := getAuthInfo(newProviderResourceData(t, tt.raw))
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if authBody.GetJwt() != "a.b.c" {
+				t.Fatalf("got jwt=%q, want it trimmed", authBody.GetJwt())
+			}
+		})
+	}
+}
+
+func TestJwtLogin_WhitespaceOnlyFails(t *testing.T) {
+	t.Setenv("AKEYLESS_AUTH_JWT", "")
+
+	d := newProviderResourceData(t, map[string]interface{}{
+		"jwt_login": []interface{}{map[string]interface{}{"access_id": "p-1", "jwt": " \n"}},
+	})
+	if _, err := getAuthInfo(d); err == nil {
+		t.Fatal("expected an error for an empty jwt")
+	}
+}
+
 func TestNoLoginBlock_UsesJwtFromEnvVars(t *testing.T) {
 	t.Setenv("AKEYLESS_ACCESS_ID", "p-env")
 	t.Setenv("AKEYLESS_ACCESS_KEY", "")

@@ -22,6 +22,7 @@ func resourceAuthMethodCert() *schema.Resource {
 			State: resourceAuthMethodCertImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"owner": common.AuthMethodOwnerSchema(),
 			"name": {
 				Type:             schema.TypeString,
 				Required:         true,
@@ -230,6 +231,7 @@ func resourceAuthMethodCertCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.ProductType, productType)
 	common.GetAkeylessPtr(&body.ExpirationEventIn, expirationEventIn)
 
+	body.Owner = common.AuthMethodOwnerForCreate(d)
 	rOut, res, err := client.AuthMethodCreateCert(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create auth method", res, err)
@@ -265,6 +267,9 @@ func resourceAuthMethodCertRead(d *schema.ResourceData, m interface{}) error {
 	rOut, res, err := client.AuthMethodGet(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "failed to get value", res, err)
+	}
+	if err := d.Set("owner", rOut.GetOwner()); err != nil {
+		return err
 	}
 
 	if rOut.Description != nil {
@@ -502,6 +507,7 @@ func resourceAuthMethodCertUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.ProductType, productType)
 	common.GetAkeylessPtr(&body.ExpirationEventIn, expirationEventIn)
 
+	body.Owner = common.AuthMethodOwnerForUpdate(d)
 	_, resp, err := client.AuthMethodUpdateCert(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("failed to update auth method", resp, err)

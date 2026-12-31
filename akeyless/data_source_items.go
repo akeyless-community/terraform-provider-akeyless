@@ -19,6 +19,11 @@ func dataSourceItems() *schema.Resource {
 				Required:    true,
 				Description: "The path where the items are stored.",
 			},
+			"ai_connector_only": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Filter by items that are AI connectors. Folders under the path are still listed",
+			},
 			"items": {
 				Type:     schema.TypeList,
 				Computed: true,
@@ -68,6 +73,7 @@ func dataSourceItemsRead(d *schema.ResourceData, m interface{}) error {
 	token := *provider.token
 
 	path := d.Get("path").(string)
+	aiConnectorOnly := d.Get("ai_connector_only").(bool)
 
 	ctx := context.Background()
 
@@ -75,6 +81,7 @@ func dataSourceItemsRead(d *schema.ResourceData, m interface{}) error {
 		Token: &token,
 		Path:  &path,
 	}
+	common.GetAkeylessPtr(&body.AiConnectorOnly, aiConnectorOnly)
 
 	nliOut, res, err := client.ListItems(ctx).Body(body).Execute()
 	if err != nil {

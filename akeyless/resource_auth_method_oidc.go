@@ -21,6 +21,7 @@ func resourceAuthMethodOidc() *schema.Resource {
 			State: resourceAuthMethodOidcImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"owner": common.AuthMethodOwnerSchema(),
 			"name": {
 				Type:             schema.TypeString,
 				Required:         true,
@@ -145,6 +146,31 @@ func resourceAuthMethodOidc() *schema.Resource {
 				Computed:    true,
 				Description: "Auth Method access ID",
 			},
+			"scim_enabled": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Enable SCIM provisioning for this auth method [true/false]",
+			},
+			"scim_endpoint": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Where the IdP reaches the SCIM endpoint [public/private]. public is served by Akeyless, private by your own Akeyless Gateway",
+			},
+			"scim_gateway_url": {
+				Type:             schema.TypeString,
+				Optional:         true,
+				Computed:         true,
+				DiffSuppressFunc: common.DiffSuppressOnSlashes,
+				Description:      "URL of the Akeyless Gateway that serves the SCIM endpoint to the IdP, for example https://gateway.example.com:8000. Required for the private endpoint. If omitted, the stored value is kept; setting scim_endpoint to public clears it",
+			},
+			"scim_bearer_access_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Access ID of the API Key auth method the IdP uses as the SCIM bearer. If omitted, the stored value is kept",
+			},
 		},
 	}
 }
@@ -211,6 +237,10 @@ func resourceAuthMethodOidcCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.ProductType, productType)
 	common.GetAkeylessPtr(&body.SubclaimsDelimiters, subclaimsDelimiters)
 
+	body.Owner = common.AuthMethodOwnerForCreate(d)
+	scim := common.GetScimParams(d)
+	body.ScimEnabled, body.ScimEndpoint = scim.Enabled, scim.Endpoint
+	body.ScimGatewayUrl, body.ScimBearerAccessId = scim.GatewayUrl, scim.BearerAccessId
 	rOut, resp, err := client.AuthMethodCreateOIDC(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create Auth Method", resp, err)
@@ -245,6 +275,14 @@ func resourceAuthMethodOidcRead(d *schema.ResourceData, m interface{}) error {
 	rOut, res, err := client.AuthMethodGet(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "can't get value", res, err)
+	}
+	if rOut.AccessInfo != nil {
+		if err := common.SetScim(d, rOut.AccessInfo.Scim); err != nil {
+			return err
+		}
+	}
+	if err := d.Set("owner", rOut.GetOwner()); err != nil {
+		return err
 	}
 	if rOut.AuthMethodAccessId != nil {
 		err = d.Set("access_id", *rOut.AuthMethodAccessId)
@@ -463,6 +501,10 @@ func resourceAuthMethodOidcUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.ProductType, productType)
 	common.GetAkeylessPtr(&body.SubclaimsDelimiters, subclaimsDelimiters)
 
+	body.Owner = common.AuthMethodOwnerForUpdate(d)
+	scim := common.GetScimParams(d)
+	body.ScimEnabled, body.ScimEndpoint = scim.Enabled, scim.Endpoint
+	body.ScimGatewayUrl, body.ScimBearerAccessId = scim.GatewayUrl, scim.BearerAccessId
 	_, resp, err := client.AuthMethodUpdateOIDC(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update auth method", resp, err)

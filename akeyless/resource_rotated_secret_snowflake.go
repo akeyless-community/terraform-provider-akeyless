@@ -25,6 +25,7 @@ func resourceRotatedSecretSnowflake() *schema.Resource {
 			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("private_key"), cty.GetAttrPath("private_key_wo")),
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -274,6 +275,7 @@ func resourceRotatedSecretSnowflakeCreate(d *schema.ResourceData, m interface{})
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.RotatedSecretCreateSnowflake(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create rotated secret", resp, err)
@@ -414,6 +416,9 @@ func resourceRotatedSecretSnowflakeRead(d *schema.ResourceData, m interface{}) e
 	if err != nil {
 		return common.HandleReadError(d, "can't get rotated secret value", res, err)
 	}
+	if err := common.SetCustomFieldFromValue(d, rOut["value"]); err != nil {
+		return err
+	}
 
 	val, ok := rOut["value"]
 	if ok {
@@ -540,6 +545,7 @@ func resourceRotatedSecretSnowflakeUpdate(d *schema.ResourceData, m interface{})
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.RotatedSecretUpdateSnowflake(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update rotated secret", resp, err)

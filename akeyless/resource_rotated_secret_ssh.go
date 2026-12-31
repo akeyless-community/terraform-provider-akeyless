@@ -25,6 +25,7 @@ func resourceRotatedSecretSsh() *schema.Resource {
 			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("rotated_password"), cty.GetAttrPath("rotated_password_wo")),
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"ara_enabled": {
 				Type: schema.TypeBool, Optional: true, Description: "Enable Agentic Runtime Authority",
 			},
@@ -68,7 +69,7 @@ func resourceRotatedSecretSsh() *schema.Resource {
 				Type:        schema.TypeString,
 				Optional:    true,
 				Computed:    true,
-				Description: "username to be rotated, if selected use-self-creds at rotator-creds-type, this username will try to rotate it's own password, if use-target-creds is selected, target credentials will be use to rotate the rotated-password (relevant only for rotator-type=password)",
+				Description: "username to be rotated, if selected use-self-creds at authentication_credentials, this username will try to rotate it's own password, if use-target-creds is selected, target credentials will be use to rotate the rotated_password (relevant for rotator_type=password/key, required to create a secret with rotator_type=key)",
 			},
 			"rotated_password": {
 				Type:        schema.TypeString,
@@ -421,6 +422,7 @@ func resourceRotatedSecretSshCreate(d *schema.ResourceData, m interface{}) error
 			common.GetAkeylessPtr(&body.SecureAccessWebProxy, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.RotatedSecretCreateSsh(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create rotated secret", resp, err)
@@ -555,6 +557,9 @@ func resourceRotatedSecretSshRead(d *schema.ResourceData, m interface{}) error {
 	rOut, res, err := client.RotatedSecretGetValue(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "can't get rotated secret value", res, err)
+	}
+	if err := common.SetCustomFieldFromValue(d, rOut["value"]); err != nil {
+		return err
 	}
 
 	val, ok := rOut["value"]
@@ -764,6 +769,7 @@ func resourceRotatedSecretSshUpdate(d *schema.ResourceData, m interface{}) error
 			common.GetAkeylessPtr(&body.SecureAccessWebProxy, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.RotatedSecretUpdateSsh(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update rotated secret", resp, err)

@@ -20,6 +20,7 @@ func resourceAzureTarget() *schema.Resource {
 			State: resourceAzureTargetImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -131,6 +132,7 @@ func resourceAzureTargetCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.Key, key)
 	common.GetAkeylessPtr(&body.Description, description)
 
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.TargetCreateAzure(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create Target", resp, err)
@@ -215,6 +217,12 @@ func resourceAzureTargetRead(d *schema.ResourceData, m interface{}) error {
 		}
 	}
 
+	if rOut.Value != nil && rOut.Value.AzureTargetDetails != nil {
+		if err := d.Set("custom_field", rOut.Value.AzureTargetDetails.GetCustomFields()); err != nil {
+			return err
+		}
+	}
+
 	d.SetId(path)
 
 	return nil
@@ -257,6 +265,7 @@ func resourceAzureTargetUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.Key, key)
 	common.GetAkeylessPtr(&body.Description, description)
 
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.TargetUpdateAzure(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update target", resp, err)

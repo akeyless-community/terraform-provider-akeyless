@@ -32,6 +32,7 @@ LDAP Auth Method Resource
 - `gen_key` (String) Automatically generate key-pair for LDAP configuration. If set to false, a public key needs to be provided
 - `gw_bound_ips` (Set of String) A CIDR whitelist with the GW IPs that the access is restricted to
 - `jwt_ttl` (Number) creds expiration time in minutes. If not set, use default according to account settings (see get-account-settings)
+- `owner` (String) Auth Method owner (free text, up to 255 characters)
 - `product_type` (Set of String) Choose the relevant product type for the auth method [sm, sra, pm, dp, ca]
 - `public_key_data` (String) A public key generated for LDAP authentication method on Akeyless in base64 or PEM format [RSA2048]
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
@@ -53,5 +54,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

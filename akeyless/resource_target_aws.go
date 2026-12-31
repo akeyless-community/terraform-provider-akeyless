@@ -20,6 +20,7 @@ func resourceAwsTarget() *schema.Resource {
 			State: resourceAwsTargetImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -120,6 +121,7 @@ func resourceAwsTargetCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 	common.GetAkeylessPtr(&body.RoleArn, roleArn)
 
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.TargetCreateAws(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create Target", resp, err)
@@ -201,6 +203,12 @@ func resourceAwsTargetRead(d *schema.ResourceData, m interface{}) error {
 		}
 	}
 
+	if rOut.Value != nil && rOut.Value.AwsTargetDetails != nil {
+		if err := d.Set("custom_field", rOut.Value.AwsTargetDetails.GetCustomFields()); err != nil {
+			return err
+		}
+	}
+
 	d.SetId(path)
 
 	return nil
@@ -241,6 +249,7 @@ func resourceAwsTargetUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.RoleArn, roleArn)
 	common.GetAkeylessPtr(&body.KeepPrevVersion, keepPrevVersion)
 
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.TargetUpdateAws(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update target", resp, err)

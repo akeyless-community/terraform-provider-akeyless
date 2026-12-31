@@ -21,12 +21,14 @@ AWS dynamic secret resource
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `access_mode` (String) The types of credentials to retrieve from AWS. Options:[iam_user,assume_role]
-- `admin_rotation_interval_days` (Number) Admin credentials rotation interval (days)
+- `admin_rotation_interval_days` (Number, Deprecated) Admin credentials rotation interval (days). Deprecated: ignored
 - `ara_enabled` (Boolean) Enable Agentic Runtime Authority
 - `aws_access_key_id` (String) Access Key ID
 - `aws_access_secret_key` (String, Sensitive) Access Secret Key
-- `aws_access_secret_key_wo` (String, Sensitive) Access Secret Key (write-only, not stored in state). Requires Terraform 1.11+. Bump aws_access_secret_key_wo_version to change it.
+- `aws_access_secret_key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Access Secret Key (write-only, not stored in state). Requires Terraform 1.11+. Bump aws_access_secret_key_wo_version to change it.
 - `aws_access_secret_key_wo_version` (Number) Version trigger for aws_access_secret_key_wo. Increment to update the password.
 - `aws_external_id` (String) The AWS External ID associated with the AWS role (relevant only for assume_role mode)
 - `aws_role_arns` (String) AWS Role ARNs to be use in the Assume Role operation. Multiple values should be separated by comma
@@ -37,7 +39,7 @@ AWS dynamic secret resource
 - `custom_username_template` (String) Customize how temporary usernames are generated using go template
 - `delete_protection` (String) Protection from accidental deletion of this object [true/false]
 - `description` (String) Description of the object
-- `enable_admin_rotation` (Boolean) Automatic admin credentials rotation
+- `enable_admin_rotation` (Boolean, Deprecated) Automatic admin credentials rotation. Deprecated: ignored
 - `enable_agentic_runtime_authority` (Boolean) Enable Agentic Runtime Authority
 - `enable_ai_quorum` (Boolean) Enable AI Quorum
 - `encryption_key_name` (String) Encrypt dynamic secret details with following key
@@ -80,5 +82,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

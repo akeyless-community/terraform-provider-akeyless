@@ -24,6 +24,7 @@ func resourceRotatedSecretRedshift() *schema.Resource {
 			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("rotated_password"), cty.GetAttrPath("rotated_password_wo")),
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -270,6 +271,7 @@ func resourceRotatedSecretRedshiftCreate(d *schema.ResourceData, m interface{}) 
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.RotatedSecretCreateRedshift(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create rotated secret", resp, err)
@@ -392,6 +394,9 @@ func resourceRotatedSecretRedshiftRead(d *schema.ResourceData, m interface{}) er
 	rOut, res, err := client.RotatedSecretGetValue(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "can't get rotated secret value", res, err)
+	}
+	if err := common.SetCustomFieldFromValue(d, rOut["value"]); err != nil {
+		return err
 	}
 
 	val, ok := rOut["value"]
@@ -530,6 +535,7 @@ func resourceRotatedSecretRedshiftUpdate(d *schema.ResourceData, m interface{}) 
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.RotatedSecretUpdateRedshift(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update rotated secret", resp, err)

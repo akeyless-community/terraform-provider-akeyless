@@ -357,6 +357,14 @@ func extractTargetDetailsByType(details *akeyless_api.TargetTypeDetailsInput, ta
 		return extractWindowsTargetDetails(details.WindowsTargetDetails)
 	case details.ZerosslTargetDetails != nil:
 		return extractZerosslTargetDetails(details.ZerosslTargetDetails)
+	case details.AlicloudTargetDetails != nil:
+		return extractTargetDetailsAsIs(details.AlicloudTargetDetails, "alicloud_target_details")
+	case details.AtlassianTargetDetails != nil:
+		return extractTargetDetailsAsIs(details.AtlassianTargetDetails, "atlassian_target_details")
+	case details.CustomLlmTargetDetails != nil:
+		return extractTargetDetailsAsIs(details.CustomLlmTargetDetails, "custom_llm_target_details")
+	case details.GenericAcmeTargetDetails != nil:
+		return extractTargetDetailsAsIs(details.GenericAcmeTargetDetails, "generic_acme_target_details")
 	default:
 		return nil, fmt.Errorf("can't get target details: unknown target type")
 	}
@@ -458,6 +466,10 @@ func extractAwsTargetDetails(details *akeyless_api.AWSTargetDetails) (map[string
 		m["use_gw_cloud_identity"] = *details.UseGwCloudIdentity
 	}
 
+	if details.CustomFields != nil {
+		m["custom_fields"] = *details.CustomFields
+	}
+
 	value, err := buildTargetDetailsVal(m, "aws_target_details")
 	if err != nil {
 		return nil, err
@@ -489,6 +501,10 @@ func extractAzureTargetDetails(details *akeyless_api.AzureTargetDetails) (map[st
 	}
 	if details.UseGwCloudIdentity != nil {
 		m["use_gw_cloud_identity"] = *details.UseGwCloudIdentity
+	}
+
+	if details.CustomFields != nil {
+		m["custom_fields"] = *details.CustomFields
 	}
 
 	value, err := buildTargetDetailsVal(m, "azure_target_details")
@@ -584,6 +600,10 @@ func extractDbTargetDetails(details *akeyless_api.DbTargetDetails) (map[string]s
 		m["ssl_connection_certificate"] = *details.SslConnectionCertificate
 	}
 
+	if details.OracleStandbyDetails != nil {
+		m["oracle_standby_details"] = *details.OracleStandbyDetails
+	}
+
 	value, err := buildTargetDetailsVal(m, "db_target_details")
 	if err != nil {
 		return nil, err
@@ -600,6 +620,10 @@ func extractDockerhubTargetDetails(details *akeyless_api.DockerhubTargetDetails)
 	}
 	if details.Password != nil {
 		m["password"] = *details.Password
+	}
+
+	if details.CustomFields != nil {
+		m["custom_fields"] = *details.CustomFields
 	}
 
 	value, err := buildTargetDetailsVal(m, "dockerhub_target_details")
@@ -791,6 +815,10 @@ func extractHashiTargetDetails(details *akeyless_api.HashiVaultTargetDetails) (m
 		m["vault_namespaces"] = *details.VaultNamespaces
 	}
 
+	if details.CustomFields != nil {
+		m["custom_fields"] = *details.CustomFields
+	}
+
 	value, err := buildTargetDetailsVal(m, "hashi_target_details")
 	if err != nil {
 		return nil, err
@@ -822,6 +850,13 @@ func extractLdapTargetDetails(details *akeyless_api.LdapTargetDetails) (map[stri
 	}
 	if details.ImplementationType != nil {
 		m["implementation_type"] = *details.ImplementationType
+	}
+
+	if details.CustomFields != nil {
+		m["custom_fields"] = *details.CustomFields
+	}
+	if details.LdapUsername != nil {
+		m["ldap_username"] = *details.LdapUsername
 	}
 
 	value, err := buildTargetDetailsVal(m, "ldap_target_details")
@@ -1028,6 +1063,13 @@ func extractSshTargetDetails(details *akeyless_api.SSHTargetDetails) (map[string
 		m["private_key_password"] = *details.PrivateKeyPassword
 	}
 
+	if details.CustomFields != nil {
+		m["custom_fields"] = *details.CustomFields
+	}
+	if details.AuthType != nil {
+		m["auth_type"] = *details.AuthType
+	}
+
 	value, err := buildTargetDetailsVal(m, "ssh_target_details")
 	if err != nil {
 		return nil, err
@@ -1076,6 +1118,10 @@ func extractWebTargetDetails(details *akeyless_api.WebTargetDetails) (map[string
 		m["url"] = *details.Url
 	}
 
+	if details.CustomFields != nil {
+		m["custom_fields"] = *details.CustomFields
+	}
+
 	value, err := buildTargetDetailsVal(m, "web_target_details")
 	if err != nil {
 		return nil, err
@@ -1107,6 +1153,10 @@ func extractWindowsTargetDetails(details *akeyless_api.WindowsTargetDetails) (ma
 	}
 	if details.UseTls != nil {
 		m["use_tls"] = *details.UseTls
+	}
+
+	if details.CustomFields != nil {
+		m["custom_fields"] = *details.CustomFields
 	}
 
 	value, err := buildTargetDetailsVal(m, "windows_target_details")
@@ -1300,5 +1350,14 @@ func buildTargetDetailsVal(m map[string]interface{}, targetType string) (map[str
 		return nil, err
 	}
 
+	return map[string]string{targetType: string(b)}, nil
+}
+
+// extractTargetDetailsAsIs returns the target details with the API field names.
+func extractTargetDetailsAsIs(details any, targetType string) (map[string]string, error) {
+	b, err := json.Marshal(details)
+	if err != nil {
+		return nil, err
+	}
 	return map[string]string{targetType: string(b)}, nil
 }

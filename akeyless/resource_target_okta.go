@@ -21,6 +21,7 @@ func resourceOktaTarget() *schema.Resource {
 			State: resourceOktaTargetImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:             schema.TypeString,
 				Required:         true,
@@ -84,6 +85,7 @@ func resourceOktaTargetCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.MaxVersions, d.Get("max_versions").(string))
 	common.GetAkeylessPtr(&body.DeleteProtection, d.Get("delete_protection").(string))
 
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.TargetCreateOkta(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create Target", resp, err)
@@ -132,6 +134,12 @@ func resourceOktaTargetRead(d *schema.ResourceData, m interface{}) error {
 			}
 		}
 	}
+	if rOut.Value != nil && rOut.Value.OktaTargetDetails != nil {
+		if err := d.Set("custom_field", rOut.Value.OktaTargetDetails.GetCustomFields()); err != nil {
+			return err
+		}
+	}
+
 	d.SetId(path)
 	return nil
 }
@@ -150,6 +158,7 @@ func resourceOktaTargetUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.MaxVersions, d.Get("max_versions").(string))
 	common.GetAkeylessPtr(&body.DeleteProtection, d.Get("delete_protection").(string))
 	common.GetAkeylessPtr(&body.KeepPrevVersion, d.Get("keep_prev_version").(string))
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.TargetUpdateOkta(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update target", resp, err)

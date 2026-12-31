@@ -1,14 +1,19 @@
 package no_gateway
 
 import (
+	"context"
 	"encoding/base64"
 	"fmt"
 	"os"
 	"regexp"
 	"testing"
 
+	akeyless_api "github.com/akeylesslabs/akeyless-go/v5"
+	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/common"
 	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/tests/testutils"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/stretchr/testify/require"
 )
 
 func TestTargetArtifactoryResource(t *testing.T) {
@@ -235,6 +240,10 @@ func TestTargetDbOracleResource(t *testing.T) {
 			host 				= "host1"
 			port 				= "1231"
 			oracle_service_name	= "db1"
+			oracle_standby_host		= "standby1"
+			oracle_standby_port		= "1522"
+			oracle_standby_service	= "db1standby"
+			oracle_failover_timeout	= 5
 		}
 	`, secretName, secretPath)
 
@@ -247,6 +256,7 @@ func TestTargetDbOracleResource(t *testing.T) {
 			host				= "host2"
 			port 				= "1231"
 			oracle_service_name = "db2"
+			oracle_standby_host	= "standby2"
 		}
 	`, secretName, secretPath)
 
@@ -547,6 +557,9 @@ func TestTargetGoogleTrustResource(t *testing.T) {
 			google_trust_url 	= "staging"
 			timeout 			= "5m"
 			description 		= "Test Google Trust target"
+			dns_propagation_wait = "30s"
+			dns_resolvers = ["8.8.8.8:53", "1.1.1.1:53"]
+			dns_timeout = "10s"
 		}
 	`, targetName, targetPath, eabKeyId, eabHmacKey, dnsTargetPath)
 
@@ -561,10 +574,11 @@ func TestTargetGoogleTrustResource(t *testing.T) {
 			google_trust_url 	= "production"
 			timeout 			= "10m"
 			description 		= "Updated Google Trust target"
+			dns_skip_precheck = true
 		}
 	`, targetName, targetPath, eabKeyId, eabHmacKey, dnsTargetPath)
 
-	testutils.TesTargetResource(t, providerFactories, config, configUpdate, targetPath)
+	testAcmeDnsTarget(t, "akeyless_target_google_trust."+targetName, targetPath, config, configUpdate)
 }
 
 func TestTargetGoogleTrustResourceCloudflareDnsZone(t *testing.T) {
@@ -723,6 +737,7 @@ func TestTargetLdapResource(t *testing.T) {
 			ldap_url 			= "ldap://ldap.example.com"
 			bind_dn 			= "cn=admin,dc=example,dc=com"
 			bind_dn_password 	= "password"
+			username 			= "admin1"
 			description 		= "Test LDAP target"
 		}
 	`, targetName, targetPath)
@@ -733,6 +748,7 @@ func TestTargetLdapResource(t *testing.T) {
 			ldap_url 			= "ldap://ldap2.example.com"
 			bind_dn 			= "cn=admin2,dc=example,dc=com"
 			bind_dn_password 	= "password2"
+			username 			= "EXAMPLE\\admin2"
 			description 		= "Updated LDAP target"
 		}
 	`, targetName, targetPath)
@@ -782,6 +798,102 @@ func TestTargetLetsEncryptResource(t *testing.T) {
 	`, targetName, targetPath, dnsTargetPath)
 
 	testutils.TesTargetResource(t, providerFactories, config, configUpdate, targetPath)
+}
+
+func TestTargetLetsEncryptResourceDnsChallenge(t *testing.T) {
+	dnsTargetPath := testPath("lets_encrypt_dns_prop_creds")
+	testutils.CreateTargetByType(t, dnsTargetPath, "aws_target_details", map[string]any{
+		"access_key_id": "test",
+		"access_key":    "test",
+		"region":        "us-east-1",
+	})
+	t.Cleanup(func() {
+		testutils.DeleteTarget(t, dnsTargetPath)
+	})
+
+	targetName := "lets_encrypt_dns_prop_target"
+	targetPath := testPath(targetName)
+
+	config := fmt.Sprintf(`
+		resource "akeyless_target_lets_encrypt" "%v" {
+			name                 = "%v"
+			email                = "test@example.com"
+			dns_target_creds     = "%v"
+			hosted_zone          = "Z1234567890"
+			lets_encrypt_url     = "staging"
+			timeout              = "5m"
+			acme_challenge       = "dns"
+			dns_propagation_wait = "30s"
+			dns_resolvers        = ["8.8.8.8:53", "1.1.1.1:53"]
+			dns_timeout          = "10s"
+		}
+	`, targetName, targetPath, dnsTargetPath)
+
+	configUpdate := fmt.Sprintf(`
+		resource "akeyless_target_lets_encrypt" "%v" {
+			name              = "%v"
+			email             = "test@example.com"
+			dns_target_creds  = "%v"
+			hosted_zone       = "Z1234567890"
+			lets_encrypt_url  = "staging"
+			timeout           = "5m"
+			acme_challenge    = "dns"
+			dns_skip_precheck = true
+		}
+	`, targetName, targetPath, dnsTargetPath)
+
+	testAcmeDnsTarget(t, "akeyless_target_lets_encrypt."+targetName, targetPath, config, configUpdate)
+}
+
+// testAcmeDnsTarget checks that the DNS-01 propagation settings are saved on create and cleared on update.
+// The server refuses to delete an ACME target that uses the DNS challenge without force-deletion, so terraform
+// destroy fails. Until the server is fixed (ASM-24378), the last check deletes the target and destroy finds nothing to delete.
+func testAcmeDnsTarget(t *testing.T, resourceName, targetPath, config, configUpdate string) {
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		CheckDestroy:      testutils.CheckTargetDestroyed,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					testutils.CheckTargetExistsRemotely(targetPath),
+					resource.TestCheckResourceAttr(resourceName, "dns_propagation_wait", "30s"),
+					resource.TestCheckResourceAttr(resourceName, "dns_resolvers.#", "2"),
+					resource.TestCheckResourceAttr(resourceName, "dns_resolvers.0", "8.8.8.8:53"),
+					resource.TestCheckResourceAttr(resourceName, "dns_resolvers.1", "1.1.1.1:53"),
+					resource.TestCheckResourceAttr(resourceName, "dns_timeout", "10s"),
+					resource.TestCheckNoResourceAttr(resourceName, "dns_skip_precheck"),
+				),
+			},
+			{
+				Config: configUpdate,
+				Check: resource.ComposeTestCheckFunc(
+					testutils.CheckTargetExistsRemotely(targetPath),
+					resource.TestCheckResourceAttr(resourceName, "dns_skip_precheck", "true"),
+					resource.TestCheckResourceAttr(resourceName, "dns_resolvers.#", "0"),
+					resource.TestCheckResourceAttr(resourceName, "dns_propagation_wait", ""),
+					resource.TestCheckResourceAttr(resourceName, "dns_timeout", ""),
+					forceDeleteTarget(targetPath),
+				),
+				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
+func forceDeleteTarget(path string) resource.TestCheckFunc {
+	return func(*terraform.State) error {
+		client, token, err := testutils.GetClient()
+		if err != nil {
+			return err
+		}
+		body := akeyless_api.TargetDelete{Name: path, Token: &token, ForceDeletion: akeyless_api.PtrBool(true)}
+		_, resp, err := client.TargetDelete(context.Background()).Body(body).Execute()
+		if err != nil {
+			return common.HandleError("can't delete target for test", resp, err)
+		}
+		return nil
+	}
 }
 
 func TestTargetLetsEncryptResourceCloudflareDnsZone(t *testing.T) {
@@ -886,6 +998,9 @@ func TestTargetDigiCertResource(t *testing.T) {
 			eab_key_id       = "%v"
 			timeout          = "5m"
 			description      = "Test DigiCert target"
+			dns_propagation_wait = "30s"
+			dns_resolvers = ["8.8.8.8:53", "1.1.1.1:53"]
+			dns_timeout = "10s"
 			delete_protection = "true"
 		}
 	`, targetName, targetPath, dnsTargetPath, eabHmacKey, eabKeyId)
@@ -901,11 +1016,12 @@ func TestTargetDigiCertResource(t *testing.T) {
 			eab_key_id       = "%v"
 			timeout          = "10m"
 			description      = "Updated DigiCert target"
+			dns_skip_precheck = true
 			delete_protection = "false"
 		}
 	`, targetName, targetPath, dnsTargetPath, eabHmacKey, eabKeyId)
 
-	testutils.TesTargetResource(t, providerFactories, config, configUpdate, targetPath)
+	testAcmeDnsTarget(t, "akeyless_target_digicert."+targetName, targetPath, config, configUpdate)
 }
 
 func TestTargetDigiCertResourceCloudflareDnsZone(t *testing.T) {
@@ -1287,6 +1403,134 @@ func TestTargetWebResource(t *testing.T) {
 	`, secretName, secretPath)
 
 	testutils.TesTargetResource(t, providerFactories, config, configUpdate, secretPath)
+}
+
+// TestTargetWebCustomField stores custom fields on a web target and reads them back
+// through the target details data source.
+func TestTargetWebCustomField(t *testing.T) {
+	name := "web_custom_field"
+	path := testPath(name)
+	testutils.DeleteTarget(t, path)
+
+	config := func(value string) string {
+		return fmt.Sprintf(`
+			resource "akeyless_target_web" "%v" {
+				name         = "%v"
+				url          = "https://example.com"
+				custom_field = { team = "%v" }
+			}
+			data "akeyless_target_details" "%v" {
+				name       = akeyless_target_web.%v.name
+				depends_on = [akeyless_target_web.%v]
+			}
+		`, name, path, value, name, name, name)
+	}
+	details := "data.akeyless_target_details." + name
+
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: config("blue"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("akeyless_target_web."+name, "custom_field.team", "blue"),
+					resource.TestMatchResourceAttr(details, "value.web_target_details", regexp.MustCompile(`"custom_fields":\{"team":"blue"\}`)),
+				),
+			},
+			{
+				Config: config("green"),
+				Check:  resource.TestMatchResourceAttr(details, "value.web_target_details", regexp.MustCompile(`"custom_fields":\{"team":"green"\}`)),
+			},
+			{
+				// The field is changed outside of Terraform: read sees it and plan sets it back.
+				PreConfig:          func() { updateWebTargetCustomField(t, path, map[string]string{"team": "red"}) },
+				Config:             config("green"),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+			{
+				Config: config("green"),
+				Check:  resource.TestMatchResourceAttr(details, "value.web_target_details", regexp.MustCompile(`"custom_fields":\{"team":"green"\}`)),
+			},
+			{
+				ResourceName:      "akeyless_target_web." + name,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+// TestTargetWebCustomFieldNotManaged checks that custom fields added outside of Terraform, like a TOTP seed,
+// are kept when the config does not set custom_field, and that {} removes them.
+func TestTargetWebCustomFieldNotManaged(t *testing.T) {
+	name := "web_custom_field_outside"
+	path := testPath(name)
+	testutils.DeleteTarget(t, path)
+	resourceName := "akeyless_target_web." + name
+
+	config := func(description, extra string) string {
+		return fmt.Sprintf(`
+			resource "akeyless_target_web" "%v" {
+				name        = "%v"
+				url         = "https://example.com"
+				description = "%v"
+				%v
+			}
+		`, name, path, description, extra)
+	}
+
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		Steps: []resource.TestStep{
+			{Config: config("one", "")},
+			{
+				PreConfig: func() { updateWebTargetCustomField(t, path, map[string]string{"team": "red"}) },
+				Config:    config("one", ""),
+				PlanOnly:  true,
+			},
+			{
+				// An update of another field keeps them.
+				Config: config("two", ""),
+				Check: func(*terraform.State) error {
+					if fields := webTargetCustomField(t, path); fields["team"] != "red" {
+						return fmt.Errorf("custom fields were not kept: %v", fields)
+					}
+					return nil
+				},
+			},
+			{
+				Config: config("two", "custom_field = {}"),
+				Check:  resource.TestCheckNoResourceAttr(resourceName, "custom_field.team"),
+			},
+			{
+				PreConfig: func() { require.Empty(t, webTargetCustomField(t, path)) },
+				Config:    config("two", ""),
+				PlanOnly:  true,
+			},
+		},
+	})
+}
+
+func webTargetCustomField(t *testing.T, path string) map[string]string {
+	client, token := testutils.PrepareClient(t)
+
+	out, resp, err := client.TargetGetDetails(context.Background()).Body(akeyless_api.TargetGetDetails{Name: path, Token: &token}).Execute()
+	if err != nil {
+		t.Fatal(common.HandleError("can't get web target for test", resp, err))
+	}
+	return out.Value.WebTargetDetails.GetCustomFields()
+}
+
+func updateWebTargetCustomField(t *testing.T, path string, fields map[string]string) {
+	client, token := testutils.PrepareClient(t)
+
+	body := akeyless_api.TargetUpdateWeb{Name: path, Token: &token, CustomField: &fields}
+	body.Url = akeyless_api.PtrString("https://example.com")
+	_, resp, err := client.TargetUpdateWeb(context.Background()).Body(body).Execute()
+	if err != nil {
+		t.Fatal(common.HandleError("can't update web target for test", resp, err))
+	}
 }
 
 func TestTargetWindowsResource(t *testing.T) {

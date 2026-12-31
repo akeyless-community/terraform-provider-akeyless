@@ -21,6 +21,7 @@ func resourceAuthMethodK8s() *schema.Resource {
 			State: resourceAuthMethodK8sImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"owner": common.AuthMethodOwnerSchema(),
 			"name": {
 				Type:             schema.TypeString,
 				Required:         true,
@@ -198,6 +199,7 @@ func resourceAuthMethodK8sCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.ProductType, productType)
 	common.GetAkeylessPtr(&body.DeleteProtection, deleteProtection)
 
+	body.Owner = common.AuthMethodOwnerForCreate(d)
 	rOut, resp, err := client.AuthMethodCreateK8s(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create Auth Method", resp, err)
@@ -254,6 +256,9 @@ func resourceAuthMethodK8sRead(d *schema.ResourceData, m interface{}) error {
 	rOut, res, err := client.AuthMethodGet(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "can't get value", res, err)
+	}
+	if err := d.Set("owner", rOut.GetOwner()); err != nil {
+		return err
 	}
 	if rOut.AuthMethodAccessId != nil {
 		err = d.Set("access_id", *rOut.AuthMethodAccessId)
@@ -445,6 +450,7 @@ func resourceAuthMethodK8sUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.NewName, name)
 	common.GetAkeylessPtr(&body.DeleteProtection, deleteProtection)
 
+	body.Owner = common.AuthMethodOwnerForUpdate(d)
 	_, resp, err := client.AuthMethodUpdateK8s(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update auth method", resp, err)

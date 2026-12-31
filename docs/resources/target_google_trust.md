@@ -24,7 +24,11 @@ Google Trust Target resource
 
 - `acme_challenge` (String) ACME challenge type. Options: [dns]
 - `description` (String) Description of the object
+- `dns_propagation_wait` (String) Fixed wait after TXT publish (e.g. 30s, 2m). If omitted with pre-check on, no extra sleep (polling only). If omitted with dns_skip_precheck, gateway uses 30s. DNS challenge only
+- `dns_resolvers` (List of String) Custom DNS resolvers (ip:port) for DNS-01. If omitted, Lego uses /etc/resolv.conf or Google Public DNS. DNS challenge only
+- `dns_skip_precheck` (Boolean) Skip DNS TXT pre-check before CA validation. If dns_propagation_wait is omitted and this flag is set, gateway waits 30s before CA validation. DNS challenge only
 - `dns_target_creds` (String) Name of existing cloud target for DNS credentials. Required when challenge type is dns. Supported providers: AWS, Azure, GCP, Cloudflare
+- `dns_timeout` (String) Per-query DNS lookup timeout during pre-check (e.g. 10s), not total poll time. If omitted with pre-check on, Lego library default applies (10s per query on Linux). Ignored when dns_skip_precheck is set. DNS challenge only
 - `dns_zone` (String) Cloudflare DNS zone identifier. Required when DNS credentials target is Cloudflare
 - `eab_hmac_key` (String, Sensitive) External Account Binding HMAC key (required for ACME account bootstrap on create)
 - `eab_key_id` (String) External Account Binding key identifier (required for ACME account bootstrap on create)
@@ -52,5 +56,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

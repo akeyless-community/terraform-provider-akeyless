@@ -25,6 +25,7 @@ func resourceRotatedSecretPostgreSql() *schema.Resource {
 			common.ValidateWriteOnlyAttribute(cty.GetAttrPath("rotated_password"), cty.GetAttrPath("rotated_password_wo")),
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -292,6 +293,7 @@ func resourceRotatedSecretPostgreSqlCreate(d *schema.ResourceData, m interface{}
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.RotatedSecretCreatePostgresql(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create rotated secret", resp, err)
@@ -414,6 +416,9 @@ func resourceRotatedSecretPostgreSqlRead(d *schema.ResourceData, m interface{}) 
 	rOut, res, err := client.RotatedSecretGetValue(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleReadError(d, "can't get rotated secret value", res, err)
+	}
+	if err := common.SetCustomFieldFromValue(d, rOut["value"]); err != nil {
+		return err
 	}
 
 	val, ok := rOut["value"]
@@ -559,6 +564,7 @@ func resourceRotatedSecretPostgreSqlUpdate(d *schema.ResourceData, m interface{}
 			common.GetAkeylessPtr(&body.SkipDryRun, raw.True())
 		}
 	}
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err = client.RotatedSecretUpdatePostgresql(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update rotated secret", resp, err)

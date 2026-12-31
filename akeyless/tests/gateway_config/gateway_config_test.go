@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/akeylesslabs/terraform-provider-akeyless/akeyless/tests/testutils"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
 func TestGatewayAllowedAccess(t *testing.T) {
@@ -81,6 +82,7 @@ func TestGatewayUpdateCache(t *testing.T) {
 			enable_proactive   		= "true"
 			minimum_fetch_interval 	= "6"
 			backup_interval 		= "2"
+			cache_item_metadata 	= "true"
 		}
 	`, name)
 
@@ -91,6 +93,7 @@ func TestGatewayUpdateCache(t *testing.T) {
 			enable_proactive   		= "false"
 			minimum_fetch_interval 	= "5"
 			backup_interval 		= "1"
+			cache_item_metadata 	= "false"
 		}
 	`, name)
 
@@ -177,6 +180,33 @@ func TestGatewayUpdateRemoteAccess(t *testing.T) {
 			kexalgs 				 = "curve25519-sha256"
 			hide_session_recording 	 = "true"
 			keyboard_layout 		 = "en-gb-qwerty"
+		}
+	`, name)
+
+		testutils.TestGatewayConfigResource(t, providerFactories, config, configUpdate)
+	})
+
+	t.Run("ssh session settings", func(t *testing.T) {
+		config := fmt.Sprintf(`
+		resource "akeyless_gateway_remote_access" "%v" {
+			allow_agent_forwarding = "true"
+			allow_port_forwarding  = "true"
+			capture_keystrokes     = "true"
+			capture_output         = "false"
+			mask_secrets           = "false"
+			mask_patterns          = ["token=[a-z0-9]+", "pass=[a-z0-9]+"]
+			allowed_access_ids     = ["p-allowed1test", "p-allowed2test"]
+			blocked_access_ids     = ["p-blocked1test"]
+		}
+	`, name)
+
+		configUpdate := fmt.Sprintf(`
+		resource "akeyless_gateway_remote_access" "%v" {
+			allow_agent_forwarding = "false"
+			allow_port_forwarding  = "false"
+			capture_keystrokes     = "false"
+			capture_output         = "true"
+			mask_secrets           = "true"
 		}
 	`, name)
 
@@ -431,6 +461,54 @@ func TestK8sAuthConfig(t *testing.T) {
 	`, testPath("k8s_auth_am"), name, testPath(name), rsaKeyB64, dummyJWT)
 
 	testutils.TestGatewayConfigResource(t, providerFactories, config, configUpdate)
+}
+
+func TestK8sAuthConfigTLSServerName(t *testing.T) {
+	testutils.SkipIfNoGateway(t)
+
+	name := "test_k8s_auth_tls_name"
+	res := "akeyless_k8s_auth_config." + name
+	data := "data.akeyless_k8s_auth_config.read"
+
+	rsaKeyB64 := testutils.GenerateKey(2048)
+	dummyJWT := "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwic3ViIjoic3lzdGVtOnNlcnZpY2VhY2NvdW50OmRlZmF1bHQ6ZGVmYXVsdCJ9.dGVzdHNpZ25hdHVyZQ"
+
+	config := func(tlsServerName string) string {
+		return fmt.Sprintf(`
+		resource "akeyless_auth_method_api_key" "k8s_auth_am_tls" {
+			name = "%v"
+		}
+		resource "akeyless_k8s_auth_config" "%v" {
+			name                      = "%v"
+			access_id                 = akeyless_auth_method_api_key.k8s_auth_am_tls.access_id
+			signing_key               = "%v"
+			k8s_host                  = "https://k8s-api.example.com:6443"
+			k8s_ca_cert               = "dGVzdA=="
+			token_reviewer_jwt        = "%v"
+			disable_issuer_validation = "true"
+			%v
+		}
+		data "akeyless_k8s_auth_config" "read" {
+			name       = akeyless_k8s_auth_config.%v.name
+			depends_on = [akeyless_k8s_auth_config.%v]
+		}
+	`, testPath("k8s_auth_am_tls"), name, testPath(name), rsaKeyB64, dummyJWT, tlsServerName, name, name)
+	}
+	check := func(want string) resource.TestCheckFunc {
+		return resource.ComposeTestCheckFunc(
+			resource.TestCheckResourceAttr(res, "k8s_tls_server_name", want),
+			resource.TestCheckResourceAttr(data, "k8s_tls_server_name", want),
+		)
+	}
+
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		Steps: []resource.TestStep{
+			{Config: config(`k8s_tls_server_name = "kubernetes"`), Check: check("kubernetes")},
+			{Config: config(`k8s_tls_server_name = "kube.test"`), Check: check("kube.test")},
+			{Config: config(""), Check: check("")}, // removing the attribute clears it
+		},
+	})
 }
 
 func TestGatewayLdapAuthConfig(t *testing.T) {

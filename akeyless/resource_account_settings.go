@@ -138,6 +138,12 @@ func resourceAccountSettings() *schema.Resource {
 				Optional:    true,
 				Description: "Default share link TTL in minutes",
 			},
+			"require_auth_method_owner": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Require an owner when creating or updating authentication methods [true/false]",
+			},
 			"enable_item_sharing": {
 				Type:        schema.TypeString,
 				Optional:    true,
@@ -193,6 +199,7 @@ func resourceAccountSettingsUpdate(d *schema.ResourceData, m interface{}) error 
 	common.GetAkeylessPtr(&body.PasswordExpirationNotificationDays, d.Get("password_expiration_notification_days").(string))
 	common.GetAkeylessPtr(&body.DefaultShareLinkTtlMinutes, d.Get("default_share_link_ttl_minutes").(string))
 	common.GetAkeylessPtr(&body.EnableItemSharing, d.Get("enable_item_sharing").(string))
+	common.GetAkeylessPtr(&body.RequireAuthMethodOwner, d.Get("require_auth_method_owner").(string))
 	common.GetAkeylessPtr(&body.EnableAiQuorum, d.Get("enable_ai_quorum").(string))
 	common.GetAkeylessPtr(&body.CompanyName, d.Get("company_name").(string))
 
@@ -282,6 +289,11 @@ func resourceAccountSettingsRead(d *schema.ResourceData, m interface{}) error {
 		}
 		if g.HideStaticPassword != nil {
 			if err := d.Set("hide_static_password", boolToStr(*g.HideStaticPassword)); err != nil {
+				return err
+			}
+		}
+		if g.RequireAuthMethodOwner != nil {
+			if err := d.Set("require_auth_method_owner", boolToStr(*g.RequireAuthMethodOwner)); err != nil {
 				return err
 			}
 		}

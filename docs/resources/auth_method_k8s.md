@@ -36,6 +36,7 @@ Kubernetes Auth Method Resource
 - `gen_key` (String) Automatically generate key-pair for K8S configuration. If set to false, a public key needs to be provided [true/false]
 - `gw_bound_ips` (Set of String) A CIDR whitelist with the GW IPs that the access is restricted to
 - `jwt_ttl` (Number) Creds expiration time in minutes
+- `owner` (String) Auth Method owner (free text, up to 255 characters)
 - `product_type` (Set of String) Choose the relevant product type for the auth method [sm, sra, pm, dp, ca]
 - `public_key` (String) The generated public key
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
@@ -56,5 +57,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

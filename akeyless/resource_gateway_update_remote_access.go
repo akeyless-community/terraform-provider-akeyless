@@ -77,6 +77,49 @@ func resourceGatewayUpdateRemoteAccess() *schema.Resource {
 				Description: "Enable support for additional keyboard layouts",
 				Default:     "use-existing",
 			},
+			"allow_agent_forwarding": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Allow SSH agent forwarding through the bastion, so a session can hop on to further hosts [true/false]",
+			},
+			"allow_port_forwarding": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Allow SSH port forwarding through the bastion [true/false]",
+			},
+			"capture_keystrokes": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Record every keystroke exactly as entered in SSH session logs, including input typed at hidden prompts such as password prompts [true/false]",
+			},
+			"capture_output": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Include the target's terminal output in SSH session logs. When set to false, only executed commands are recorded [true/false]",
+			},
+			"mask_secrets": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "Redact values that match known secret formats in SSH session logs, replacing them with [masked] [true/false]",
+			},
+			"mask_patterns": {
+				Type:        schema.TypeSet,
+				Optional:    true,
+				Description: "Additional RE2 regular expressions for redacting values from SSH session logs. Remove all patterns to clear the custom patterns",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+			"allowed_access_ids": {
+				Type:        schema.TypeSet,
+				Optional:    true,
+				Description: "Access IDs allowed to open Remote Access sessions. When the list is not empty, only the listed access IDs can connect. Remove all access IDs to clear the list",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
+			"blocked_access_ids": {
+				Type:        schema.TypeSet,
+				Optional:    true,
+				Description: "Access IDs refused Remote Access sessions, even when allowed. Remove all access IDs to clear the list",
+				Elem:        &schema.Schema{Type: schema.TypeString},
+			},
 		},
 	}
 }
@@ -125,6 +168,18 @@ func resourceGatewayUpdateRemoteAccessRead(d *schema.ResourceData, m interface{}
 				return err
 			}
 		}
+		if globalConfig.AllowedAccessIds != nil && d.Get("allowed_access_ids").(*schema.Set).Len() > 0 {
+			err = d.Set("allowed_access_ids", globalConfig.AllowedAccessIds)
+			if err != nil {
+				return err
+			}
+		}
+		if globalConfig.BlockedAccessIds != nil && d.Get("blocked_access_ids").(*schema.Set).Len() > 0 {
+			err = d.Set("blocked_access_ids", globalConfig.BlockedAccessIds)
+			if err != nil {
+				return err
+			}
+		}
 	}
 
 	if rOut.SshBastion != nil {
@@ -136,6 +191,42 @@ func resourceGatewayUpdateRemoteAccessRead(d *schema.ResourceData, m interface{}
 		}
 		if rOut.SshBastion.HideSessionRecording != nil && d.Get("hide_session_recording") != "" {
 			err = d.Set("hide_session_recording", strconv.FormatBool(*rOut.SshBastion.HideSessionRecording))
+			if err != nil {
+				return err
+			}
+		}
+		if rOut.SshBastion.AllowAgentForwarding != nil && d.Get("allow_agent_forwarding") != "" {
+			err = d.Set("allow_agent_forwarding", strconv.FormatBool(*rOut.SshBastion.AllowAgentForwarding))
+			if err != nil {
+				return err
+			}
+		}
+		if rOut.SshBastion.AllowPortForwarding != nil && d.Get("allow_port_forwarding") != "" {
+			err = d.Set("allow_port_forwarding", strconv.FormatBool(*rOut.SshBastion.AllowPortForwarding))
+			if err != nil {
+				return err
+			}
+		}
+		if rOut.SshBastion.CaptureKeystrokes != nil && d.Get("capture_keystrokes") != "" {
+			err = d.Set("capture_keystrokes", strconv.FormatBool(*rOut.SshBastion.CaptureKeystrokes))
+			if err != nil {
+				return err
+			}
+		}
+		if rOut.SshBastion.CaptureOutput != nil && d.Get("capture_output") != "" {
+			err = d.Set("capture_output", strconv.FormatBool(*rOut.SshBastion.CaptureOutput))
+			if err != nil {
+				return err
+			}
+		}
+		if rOut.SshBastion.MaskSecrets != nil && d.Get("mask_secrets") != "" {
+			err = d.Set("mask_secrets", strconv.FormatBool(*rOut.SshBastion.MaskSecrets))
+			if err != nil {
+				return err
+			}
+		}
+		if rOut.SshBastion.MaskPatterns != nil && d.Get("mask_patterns").(*schema.Set).Len() > 0 {
+			err = d.Set("mask_patterns", rOut.SshBastion.MaskPatterns)
 			if err != nil {
 				return err
 			}
@@ -176,6 +267,11 @@ func resourceGatewayUpdateRemoteAccessUpdate(d *schema.ResourceData, m interface
 	kexalgs := d.Get("kexalgs").(string)
 	hideSessionRecording := d.Get("hide_session_recording").(string)
 	keyboardLayout := d.Get("keyboard_layout").(string)
+	allowAgentForwarding := d.Get("allow_agent_forwarding").(string)
+	allowPortForwarding := d.Get("allow_port_forwarding").(string)
+	captureKeystrokes := d.Get("capture_keystrokes").(string)
+	captureOutput := d.Get("capture_output").(string)
+	maskSecrets := d.Get("mask_secrets").(string)
 
 	body := akeyless_api.GatewayUpdateRemoteAccess{
 		Token: &token,
@@ -189,6 +285,23 @@ func resourceGatewayUpdateRemoteAccessUpdate(d *schema.ResourceData, m interface
 	common.GetAkeylessPtr(&body.Kexalgs, kexalgs)
 	common.GetAkeylessPtr(&body.HideSessionRecording, hideSessionRecording)
 	common.GetAkeylessPtr(&body.KeyboardLayout, keyboardLayout)
+	common.GetAkeylessPtr(&body.AllowAgentForwarding, allowAgentForwarding)
+	common.GetAkeylessPtr(&body.AllowPortForwarding, allowPortForwarding)
+	common.GetAkeylessPtr(&body.CaptureKeystrokes, captureKeystrokes)
+	common.GetAkeylessPtr(&body.CaptureOutput, captureOutput)
+	common.GetAkeylessPtr(&body.MaskSecrets, maskSecrets)
+
+	// an omitted list keeps the stored list, so a list is sent only when it changed.
+	// an empty value clears the stored list.
+	if d.HasChange("mask_patterns") {
+		common.GetAkeylessPtr(&body.MaskPatterns, getRemoteAccessListForUpdate(d, "mask_patterns"))
+	}
+	if d.HasChange("allowed_access_ids") {
+		common.GetAkeylessPtr(&body.AllowedAccessIds, getRemoteAccessListForUpdate(d, "allowed_access_ids"))
+	}
+	if d.HasChange("blocked_access_ids") {
+		common.GetAkeylessPtr(&body.BlockedAccessIds, getRemoteAccessListForUpdate(d, "blocked_access_ids"))
+	}
 
 	_, resp, err := client.GatewayUpdateRemoteAccess(ctx).Body(body).Execute()
 	if err != nil {
@@ -254,6 +367,18 @@ func resourceGatewayUpdateRemoteAccessImport(d *schema.ResourceData, m interface
 				return nil, err
 			}
 		}
+		if globalConfig.AllowedAccessIds != nil {
+			err = d.Set("allowed_access_ids", globalConfig.AllowedAccessIds)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if globalConfig.BlockedAccessIds != nil {
+			err = d.Set("blocked_access_ids", globalConfig.BlockedAccessIds)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	if rOut.SshBastion != nil {
@@ -265,6 +390,42 @@ func resourceGatewayUpdateRemoteAccessImport(d *schema.ResourceData, m interface
 		}
 		if rOut.SshBastion.HideSessionRecording != nil {
 			err = d.Set("hide_session_recording", strconv.FormatBool(*rOut.SshBastion.HideSessionRecording))
+			if err != nil {
+				return nil, err
+			}
+		}
+		if rOut.SshBastion.AllowAgentForwarding != nil {
+			err = d.Set("allow_agent_forwarding", strconv.FormatBool(*rOut.SshBastion.AllowAgentForwarding))
+			if err != nil {
+				return nil, err
+			}
+		}
+		if rOut.SshBastion.AllowPortForwarding != nil {
+			err = d.Set("allow_port_forwarding", strconv.FormatBool(*rOut.SshBastion.AllowPortForwarding))
+			if err != nil {
+				return nil, err
+			}
+		}
+		if rOut.SshBastion.CaptureKeystrokes != nil {
+			err = d.Set("capture_keystrokes", strconv.FormatBool(*rOut.SshBastion.CaptureKeystrokes))
+			if err != nil {
+				return nil, err
+			}
+		}
+		if rOut.SshBastion.CaptureOutput != nil {
+			err = d.Set("capture_output", strconv.FormatBool(*rOut.SshBastion.CaptureOutput))
+			if err != nil {
+				return nil, err
+			}
+		}
+		if rOut.SshBastion.MaskSecrets != nil {
+			err = d.Set("mask_secrets", strconv.FormatBool(*rOut.SshBastion.MaskSecrets))
+			if err != nil {
+				return nil, err
+			}
+		}
+		if rOut.SshBastion.MaskPatterns != nil {
+			err = d.Set("mask_patterns", rOut.SshBastion.MaskPatterns)
 			if err != nil {
 				return nil, err
 			}
@@ -288,6 +449,16 @@ func resourceGatewayUpdateRemoteAccessImport(d *schema.ResourceData, m interface
 	d.SetId(*rOut.ClusterId)
 
 	return []*schema.ResourceData{d}, nil
+}
+
+// getRemoteAccessListForUpdate returns the list to send on update. An empty list is sent as one
+// blank entry, which the gateway drops, so the stored list is cleared.
+func getRemoteAccessListForUpdate(d *schema.ResourceData, key string) []string {
+	list := common.ExpandStringList(d.Get(key).(*schema.Set).List())
+	if len(list) == 0 {
+		return []string{""}
+	}
+	return list
 }
 
 func getGwRemoteAccessConfig(m interface{}) (*akeyless_api.BastionConfigReplyObj, error) {

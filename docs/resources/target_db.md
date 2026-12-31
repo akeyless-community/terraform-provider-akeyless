@@ -45,7 +45,11 @@ DB Target resource
 - `mongodb_atlas_project_id` (String) MongoDB Atlas project ID
 - `mongodb_default_auth_db` (String) MongoDB server default authentication database
 - `mongodb_uri_options` (String) MongoDB server URI options (e.g. replicaSet=mySet&authSource=authDB)
+- `oracle_failover_timeout` (Number) Connection timeout per host in seconds, 1-60 (default 3). Requires oracle_standby_host
 - `oracle_service_name` (String) Oracle db service name
+- `oracle_standby_host` (String) Standby DB host. Setting it turns on Primary + Standby mode. On update, the standby flags replace the stored standby. Removing it returns the target to Single Host mode
+- `oracle_standby_port` (String) Standby DB port (default: the primary port). Requires oracle_standby_host
+- `oracle_standby_service` (String) Standby service name (default: oracle_service_name). Requires oracle_standby_host
 - `oracle_wallet_login_type` (String) Oracle Wallet login type (password/mtls)
 - `oracle_wallet_p12_file_data` (String, Sensitive) Oracle wallet p12 file data in base64
 - `oracle_wallet_sso_file_data` (String) Oracle wallet sso file data in base64
@@ -75,5 +79,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

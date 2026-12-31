@@ -206,9 +206,10 @@ func resourcePKICertIssuer() *schema.Resource {
 				Description: "Set this to allow the cert issuer will expose a public CRL endpoint",
 			},
 			"create_private_crl": {
-				Type:        schema.TypeBool,
-				Optional:    true,
-				Description: "Set this to allow the issuer will expose a CRL endpoint in the Gateway",
+				Type:             schema.TypeBool,
+				Optional:         true,
+				DiffSuppressFunc: suppressPrivateCrlOfScep,
+				Description:      "Set this to allow the issuer will expose a CRL endpoint in the Gateway. Always enabled when SCEP is enabled",
 			},
 			"auto_renew": {
 				Type:        schema.TypeBool,
@@ -257,8 +258,49 @@ func resourcePKICertIssuer() *schema.Resource {
 				Optional:    true,
 				Description: "OCSP NextUpdate window for OCSP responses (min 10m). Supports s,m,h,d suffix.",
 			},
+			"enable_scep": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Enable SCEP enrollment [true/false]. Disabled by default.",
+			},
+			"scep_challenge_type": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				ForceNew:    true,
+				Description: "SCEP challenge type: static or dynamic. Set at issuer creation and cannot be changed later. Defaults to static if SCEP is enabled at creation without a challenge type.",
+			},
+			"scep_password": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Sensitive:   true,
+				Description: "Challenge password for static SCEP only. Required when enabling static SCEP. If SCEP stays enabled, omit to keep the current password.",
+			},
+			"scep_azure_target": {
+				Type:             schema.TypeString,
+				Optional:         true,
+				ForceNew:         true,
+				DiffSuppressFunc: common.DiffSuppressOnLeadingSlash,
+				Description:      "Existing target for dynamic SCEP. Required when enabling dynamic SCEP at creation.",
+			},
+			"scep_ra_key_name": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "Name of the RA key of a dynamic SCEP issuer. The key is generated when the issuer is created",
+			},
 		},
 	}
+}
+
+// suppressPrivateCrlOfScep ignores a stored create_private_crl = true while SCEP is enabled, because the server
+// always turns it on for SCEP. It reads the raw config, because d.Get returns the stored value of a removed enable_scep.
+func suppressPrivateCrlOfScep(_, old, _ string, d *schema.ResourceData) bool {
+	config := d.GetRawConfig()
+	if old != "true" || config.IsNull() || !config.IsKnown() {
+		return false
+	}
+	enableScep := config.GetAttr("enable_scep")
+	return !enableScep.IsNull() && enableScep.IsKnown() && enableScep.True()
 }
 
 func resourcePKICertIssuerCreate(d *schema.ResourceData, m interface{}) error {
@@ -314,6 +356,10 @@ func resourcePKICertIssuerCreate(d *schema.ResourceData, m interface{}) error {
 	itemCustomFields := d.Get("item_custom_fields").(map[string]interface{})
 	maxPathLen := int64(d.Get("max_path_len").(int))
 	ocspTtl := d.Get("ocsp_ttl").(string)
+	enableScep := d.Get("enable_scep").(bool)
+	scepChallengeType := d.Get("scep_challenge_type").(string)
+	scepPassword := d.Get("scep_password").(string)
+	scepAzureTarget := d.Get("scep_azure_target").(string)
 
 	body := akeyless_api.CreatePKICertIssuer{
 		Name:  name,
@@ -369,15 +415,19 @@ func resourcePKICertIssuerCreate(d *schema.ResourceData, m interface{}) error {
 	}
 	common.GetAkeylessPtr(&body.MaxPathLen, maxPathLen)
 	common.GetAkeylessPtr(&body.OcspTtl, ocspTtl)
+	common.GetAkeylessPtr(&body.EnableScep, enableScep)
+	common.GetAkeylessPtr(&body.ScepChallengeType, scepChallengeType)
+	common.GetAkeylessPtr(&body.ScepPassword, scepPassword)
+	common.GetAkeylessPtr(&body.ScepAzureTarget, scepAzureTarget)
 
-	_, resp, err := client.CreatePKICertIssuer(ctx).Body(body).Execute()
+	out, resp, err := client.CreatePKICertIssuer(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("failed to create pki cert issuer", resp, err)
 	}
 
 	d.SetId(name)
 
-	return nil
+	return d.Set("scep_ra_key_name", out.GetRaKeyName())
 }
 
 func resourcePKICertIssuerRead(d *schema.ResourceData, m interface{}) error {
@@ -425,12 +475,28 @@ func resourcePKICertIssuerRead(d *schema.ResourceData, m interface{}) error {
 	if err != nil {
 		return err
 	}
+	if rOut.CertIssuerScepRaKeyName != nil {
+		err := d.Set("scep_ra_key_name", *rOut.CertIssuerScepRaKeyName)
+		if err != nil {
+			return err
+		}
+	}
+	scepChallengeMode := ""
+	if rOut.CertificateIssueDetails != nil && rOut.CertificateIssueDetails.PkiCertIssuerDetails != nil &&
+		rOut.CertificateIssueDetails.PkiCertIssuerDetails.ScepChallengeMode != nil {
+		scepChallengeMode = *rOut.CertificateIssueDetails.PkiCertIssuerDetails.ScepChallengeMode
+	}
 	if rOut.ItemTargetsAssoc != nil {
 		assocs := rOut.ItemTargetsAssoc
 		if len(assocs) > 0 {
 			assoc := assocs[0]
 			if assoc.TargetName != nil {
-				err := d.Set("ca_target", *assoc.TargetName)
+				// a dynamic (intune) SCEP issuer cannot have a CA target, its associated target is the SCEP target
+				targetField := "ca_target"
+				if scepChallengeMode == scepChallengeModeIntune {
+					targetField = "scep_azure_target"
+				}
+				err := common.SetDataByPrefixSlash(d, targetField, *assoc.TargetName, d.Get(targetField).(string))
 				if err != nil {
 					return err
 				}
@@ -683,6 +749,18 @@ func resourcePKICertIssuerRead(d *schema.ResourceData, m interface{}) error {
 					return err
 				}
 			}
+			if pki.ScepEnabled != nil {
+				err := d.Set("enable_scep", *pki.ScepEnabled)
+				if err != nil {
+					return err
+				}
+			}
+			if pki.ScepChallengeMode != nil {
+				err := d.Set("scep_challenge_type", scepChallengeTypeFromMode(*pki.ScepChallengeMode, d.Get("scep_challenge_type").(string)))
+				if err != nil {
+					return err
+				}
+			}
 			if pki.OcspNextUpdate != nil {
 				// Convert seconds to time string format
 				ocspTtlStr := common.SecondsToTimeString(int(*pki.OcspNextUpdate))
@@ -724,6 +802,20 @@ func getAllowedExtraExtensions(currentAee string, aee map[string][]string) (stri
 	}
 
 	return convertMapArrToString(aee)
+}
+
+const (
+	scepChallengeModeIntune  = "intune"
+	scepChallengeTypeDynamic = "dynamic"
+)
+
+// scepChallengeTypeFromMode maps the stored SCEP challenge mode back to the scep-challenge-type input.
+// The server stores the dynamic challenge type as "intune".
+func scepChallengeTypeFromMode(mode, current string) string {
+	if mode == scepChallengeModeIntune && current != scepChallengeModeIntune {
+		return scepChallengeTypeDynamic
+	}
+	return mode
 }
 
 func convertStringToMapArr(str string) (map[string][]string, error) {
@@ -818,6 +910,8 @@ func resourcePKICertIssuerUpdate(d *schema.ResourceData, m interface{}) error {
 	itemCustomFields := d.Get("item_custom_fields").(map[string]interface{})
 	maxPathLen := int64(d.Get("max_path_len").(int))
 	ocspTtl := d.Get("ocsp_ttl").(string)
+	enableScep := d.Get("enable_scep").(bool)
+	scepPassword := d.Get("scep_password").(string)
 
 	body := akeyless_api.UpdatePKICertIssuer{
 		Name:  name,
@@ -883,6 +977,10 @@ func resourcePKICertIssuerUpdate(d *schema.ResourceData, m interface{}) error {
 	}
 	common.GetAkeylessPtr(&body.MaxPathLen, maxPathLen)
 	common.GetAkeylessPtr(&body.OcspTtl, ocspTtl)
+	// omitting enable-scep on update disables enrollment, so it is always sent
+	common.GetAkeylessPtr(&body.EnableScep, enableScep)
+	// omitting scep-password on update keeps the current password
+	common.GetAkeylessPtr(&body.ScepPassword, scepPassword)
 
 	_, resp, err := client.UpdatePKICertIssuer(ctx).Body(body).Execute()
 	if err != nil {

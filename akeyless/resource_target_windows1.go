@@ -21,6 +21,7 @@ func resourceWindowsTarget() *schema.Resource {
 			State: resourceWindowsTargetImport,
 		},
 		Schema: map[string]*schema.Schema{
+			"custom_field": common.CustomFieldSchema(),
 			"name": {
 				Type:        schema.TypeString,
 				Required:    true,
@@ -139,6 +140,7 @@ func resourceWindowsTargetCreate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.MaxVersions, maxVersions)
 	common.GetAkeylessPtr(&body.ParentTargetName, parentTargetName)
 
+	body.CustomField = common.CustomFieldForCreate(d)
 	_, resp, err := client.TargetCreateWindows(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't create Target", resp, err)
@@ -234,6 +236,12 @@ func resourceWindowsTargetRead(d *schema.ResourceData, m interface{}) error {
 		}
 	}
 
+	if rOut.Value != nil && rOut.Value.WindowsTargetDetails != nil {
+		if err := d.Set("custom_field", rOut.Value.WindowsTargetDetails.GetCustomFields()); err != nil {
+			return err
+		}
+	}
+
 	d.SetId(path)
 
 	return nil
@@ -278,6 +286,7 @@ func resourceWindowsTargetUpdate(d *schema.ResourceData, m interface{}) error {
 	common.GetAkeylessPtr(&body.ParentTargetName, parentTargetName)
 	common.GetAkeylessPtr(&body.KeepPrevVersion, keepPrevVersion)
 
+	body.CustomField = common.CustomFieldForUpdate(d)
 	_, resp, err := client.TargetUpdateWindows(ctx).Body(body).Execute()
 	if err != nil {
 		return common.HandleError("can't update target", resp, err)

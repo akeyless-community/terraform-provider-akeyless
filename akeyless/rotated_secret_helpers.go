@@ -18,6 +18,8 @@ func setRotatorType(d *schema.ResourceData, rotatorType string) error {
 		mapped = "azure-storage-account"
 	case common.TargetRotator:
 		mapped = "target"
+	case common.KeyRotator:
+		mapped = "key"
 	}
 
 	return d.Set("rotator_type", mapped)

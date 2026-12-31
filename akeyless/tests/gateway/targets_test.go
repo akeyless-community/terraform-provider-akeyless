@@ -149,6 +149,69 @@ func TestAnthropicTargetResource(t *testing.T) {
 	testutils.TesTargetResource(t, providerFactories, config, configUpdate, targetPath)
 }
 
+func TestAnthropicTargetWifResource(t *testing.T) {
+	testutils.SkipIfNoGateway(t)
+
+	targetName := "anthropic_wif_target"
+	targetPath := testPath(targetName)
+
+	config := fmt.Sprintf(`
+		resource "akeyless_target_anthropic" "%v" {
+			name                   = "%v"
+			use_gw_cloud_identity  = true
+			wif_organization_id    = "8a2b1c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+			wif_service_account_id = "svac_test1"
+			wif_federation_rule_id = "fdrl_test1"
+			compliance_key         = "sk-ant-api01-test1"
+			description            = "Test Anthropic WIF target"
+		}
+	`, targetName, targetPath)
+
+	configUpdate := fmt.Sprintf(`
+		resource "akeyless_target_anthropic" "%v" {
+			name                      = "%v"
+			use_gw_cloud_identity     = true
+			wif_organization_id       = "8a2b1c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+			wif_service_account_id    = "svac_test2"
+			wif_federation_rule_id    = "fdrl_test2"
+			wif_workspace_id          = "wrkspc_test2"
+			wif_identity_token_source = "azure"
+			wif_azure_audience        = "api://0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d"
+			description               = "Updated Anthropic WIF target"
+		}
+	`, targetName, targetPath)
+
+	resourceName := "akeyless_target_anthropic." + targetName
+	resource.Test(t, resource.TestCase{
+		ProviderFactories: providerFactories,
+		CheckDestroy:      testutils.CheckTargetDestroyed,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					testutils.CheckTargetExistsRemotely(targetPath),
+					resource.TestCheckResourceAttr(resourceName, "use_gw_cloud_identity", "true"),
+					resource.TestCheckResourceAttr(resourceName, "wif_service_account_id", "svac_test1"),
+					resource.TestCheckResourceAttr(resourceName, "wif_federation_rule_id", "fdrl_test1"),
+					resource.TestCheckResourceAttr(resourceName, "compliance_key", "sk-ant-api01-test1"),
+				),
+			},
+			{
+				Config: configUpdate,
+				Check: resource.ComposeTestCheckFunc(
+					testutils.CheckTargetExistsRemotely(targetPath),
+					resource.TestCheckResourceAttr(resourceName, "wif_service_account_id", "svac_test2"),
+					resource.TestCheckResourceAttr(resourceName, "wif_federation_rule_id", "fdrl_test2"),
+					resource.TestCheckResourceAttr(resourceName, "wif_workspace_id", "wrkspc_test2"),
+					resource.TestCheckResourceAttr(resourceName, "wif_identity_token_source", "azure"),
+					resource.TestCheckResourceAttr(resourceName, "wif_azure_audience", "api://0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d"),
+					resource.TestCheckResourceAttr(resourceName, "compliance_key", ""),
+				),
+			},
+		},
+	})
+}
+
 func TestBedrockTargetResource(t *testing.T) {
 	testutils.SkipIfNoGateway(t)
 

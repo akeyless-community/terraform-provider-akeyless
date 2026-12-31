@@ -90,7 +90,12 @@ func resourceUscSecret() *schema.Resource {
 			"region": {
 				Type:        schema.TypeString,
 				Optional:    true,
-				Description: "Optional, create secret in a specific region (GCP only). If empty, a global secret will be created (provider default).",
+				Description: "AWS Organization scope region or GCP regional secret location. GCP creates a global secret when empty",
+			},
+			"aws_account_id": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Description: "The AWS account ID that contains the secret. Required when the connector spans multiple account IDs",
 			},
 			"usc_encryption_key": {
 				Type:        schema.TypeString,
@@ -132,6 +137,7 @@ func resourceUscSecretCreate(d *schema.ResourceData, m any) error {
 	pfxPassword := d.Get("pfx_password").(string)
 	region := d.Get("region").(string)
 	uscEncryptionKey := d.Get("usc_encryption_key").(string)
+	awsAccountId := d.Get("aws_account_id").(string)
 
 	body := akeyless_api.UscCreate{
 		UscName:    uscName,
@@ -149,6 +155,7 @@ func resourceUscSecretCreate(d *schema.ResourceData, m any) error {
 	common.GetAkeylessPtr(&body.RemoteSecretExpires, remoteSecretExpires)
 	common.GetAkeylessPtr(&body.Region, region)
 	common.GetAkeylessPtr(&body.UscEncryptionKey, uscEncryptionKey)
+	common.GetAkeylessPtr(&body.AwsAccountId, awsAccountId)
 
 	out, resp, err := client.UscCreate(ctx).Body(body).Execute()
 	if err != nil {
@@ -187,6 +194,8 @@ func resourceUscSecretRead(d *schema.ResourceData, m any) error {
 
 	versionId := d.Get("version_id").(string)
 	namespace := d.Get("namespace").(string)
+	region := d.Get("region").(string)
+	awsAccountId := d.Get("aws_account_id").(string)
 
 	body := akeyless_api.UscGet{
 		UscName:  uscName,
@@ -195,6 +204,8 @@ func resourceUscSecretRead(d *schema.ResourceData, m any) error {
 	}
 	common.GetAkeylessPtr(&body.VersionId, versionId)
 	common.GetAkeylessPtr(&body.Namespace, namespace)
+	common.GetAkeylessPtr(&body.Region, region)
+	common.GetAkeylessPtr(&body.AwsAccountId, awsAccountId)
 
 	rOut, resp, err := client.UscGet(ctx).Body(body).Execute()
 	if err != nil {
@@ -278,6 +289,8 @@ func resourceUscSecretUpdate(d *schema.ResourceData, m any) error {
 	tags := common.ExpandStringList(tagsSet.List())
 	pfxPassword := d.Get("pfx_password").(string)
 	uscEncryptionKey := d.Get("usc_encryption_key").(string)
+	region := d.Get("region").(string)
+	awsAccountId := d.Get("aws_account_id").(string)
 
 	body := akeyless_api.UscUpdate{
 		UscName:  uscName,
@@ -293,6 +306,8 @@ func resourceUscSecretUpdate(d *schema.ResourceData, m any) error {
 	common.GetAkeylessPtr(&body.RemoteSecretActivationDate, remoteSecretActivationDate)
 	common.GetAkeylessPtr(&body.RemoteSecretExpires, remoteSecretExpires)
 	common.GetAkeylessPtr(&body.UscEncryptionKey, uscEncryptionKey)
+	common.GetAkeylessPtr(&body.Region, region)
+	common.GetAkeylessPtr(&body.AwsAccountId, awsAccountId)
 
 	_, resp, err := client.UscUpdate(ctx).Body(body).Execute()
 	if err != nil {
@@ -321,6 +336,8 @@ func resourceUscSecretDelete(d *schema.ResourceData, m any) error {
 	}
 
 	forceDelete := d.Get("force_delete").(bool)
+	region := d.Get("region").(string)
+	awsAccountId := d.Get("aws_account_id").(string)
 
 	deleteItem := akeyless_api.UscDelete{
 		Token:    &token,
@@ -328,6 +345,8 @@ func resourceUscSecretDelete(d *schema.ResourceData, m any) error {
 		SecretId: secretId,
 	}
 	common.GetAkeylessPtr(&deleteItem.ForceDelete, forceDelete)
+	common.GetAkeylessPtr(&deleteItem.Region, region)
+	common.GetAkeylessPtr(&deleteItem.AwsAccountId, awsAccountId)
 
 	ctx := context.Background()
 	_, _, err = client.UscDelete(ctx).Body(deleteItem).Execute()
@@ -343,10 +362,12 @@ func resourceUscSecretImport(d *schema.ResourceData, m any) ([]*schema.ResourceD
 	client := *provider.client
 	token := *provider.token
 
-	uscName, secretName, err := extractUscNameAndSecretNameFromId(d.Id())
+	importId, awsAccountId, region := splitUscSecretImportId(d.Id())
+	uscName, secretName, err := extractUscNameAndSecretNameFromId(importId)
 	if err != nil {
 		return nil, err
 	}
+	d.SetId(importId)
 
 	targetType, err := getItemTargetType(d, m)
 	if err != nil {
@@ -361,6 +382,8 @@ func resourceUscSecretImport(d *schema.ResourceData, m any) ([]*schema.ResourceD
 		SecretId: secretName,
 		Token:    &token,
 	}
+	common.GetAkeylessPtr(&body.AwsAccountId, awsAccountId)
+	common.GetAkeylessPtr(&body.Region, region)
 
 	ctx := context.Background()
 	rOut, _, err := client.UscGet(ctx).Body(body).Execute()
@@ -368,8 +391,14 @@ func resourceUscSecretImport(d *schema.ResourceData, m any) ([]*schema.ResourceD
 		return nil, fmt.Errorf("usc secret not found: %w", err)
 	}
 
-	d.SetId(buildUscSecretId(uscName, secretName))
-
+	err = d.Set("aws_account_id", awsAccountId)
+	if err != nil {
+		return nil, err
+	}
+	err = d.Set("region", region)
+	if err != nil {
+		return nil, err
+	}
 	err = d.Set("usc_name", uscName)
 	if err != nil {
 		return nil, err
@@ -458,6 +487,17 @@ func buildUscSecretId(uscName, secretName string) string {
 	return strings.Join([]string{uscName, secretName}, uscSecretDelimiter)
 }
 
+// splitUscSecretImportId splits the import ID of a secret in an AWS Organization,
+// uscName__secretName__awsAccountId__region, into the resource ID, the account and the region.
+// Any other ID is returned as is.
+func splitUscSecretImportId(id string) (string, string, string) {
+	fields := strings.Split(id, uscSecretDelimiter)
+	if len(fields) != 4 {
+		return id, "", ""
+	}
+	return buildUscSecretId(fields[0], fields[1]), fields[2], fields[3]
+}
+
 func extractUscNameAndSecretNameFromId(id string) (string, string, error) {
 	fields := strings.Split(id, uscSecretDelimiter)
 	if len(fields) != 2 {
@@ -482,6 +522,7 @@ func validateUscSecretUpdateParams(d *schema.ResourceData) error {
 		"secret_name",
 		"namespace",
 		"region",
+		"aws_account_id",
 	}
 	return common.GetErrorOnUpdateParam(d, paramsMustNotUpdate)
 }

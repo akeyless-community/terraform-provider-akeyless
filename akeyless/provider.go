@@ -122,6 +122,7 @@ func Provider() *schema.Provider {
 			"akeyless_event_forwarder_webhook":                                   resourceEventForwarderWebhook(),
 			"akeyless_dynamic_secret_artifactory":                                resourceDynamicSecretArtifactory(),
 			"akeyless_dynamic_secret_aerospike":                                  resourceDynamicSecretAerospike(),
+			"akeyless_dynamic_secret_alicloud":                                   resourceDynamicSecretAliCloud(),
 			"akeyless_dynamic_secret_aws":                                        resourceDynamicSecretAws(),
 			"akeyless_dynamic_secret_azure":                                      resourceDynamicSecretAzure(),
 			"akeyless_dynamic_secret_cassandra":                                  resourceDynamicSecretCassandra(),
@@ -150,6 +151,8 @@ func Provider() *schema.Provider {
 			"akeyless_dynamic_secret_rdp":                                        resourceDynamicSecretRdp(),
 			"akeyless_dynamic_secret_redshift":                                   resourceDynamicSecretRedshift(),
 			"akeyless_dynamic_secret_tmp_creds":                                  resourceDynamicSecretTmpCreds(),
+			"akeyless_rotated_secret_alicloud":                                   resourceRotatedSecretAliCloud(),
+			"akeyless_rotated_secret_okta":                                       resourceRotatedSecretOkta(),
 			"akeyless_rotated_secret_aws":                                        resourceRotatedSecretAws(),
 			"akeyless_rotated_secret_aerospike":                                  resourceRotatedSecretAerospike(),
 			"akeyless_rotated_secret_azure":                                      resourceRotatedSecretAzure(),
@@ -166,6 +169,7 @@ func Provider() *schema.Provider {
 			"akeyless_rotated_secret_openai":                                     resourceRotatedSecretOpenAI(),
 			"akeyless_rotated_secret_oracle":                                     resourceRotatedSecretOracle(),
 			"akeyless_rotated_secret_postgresql":                                 resourceRotatedSecretPostgreSql(),
+			"akeyless_rotated_secret_provision":                                  resourceRotatedSecretProvision(),
 			"akeyless_rotated_secret_redis":                                      resourceRotatedSecretRedis(),
 			"akeyless_rotated_secret_redshift":                                   resourceRotatedSecretRedshift(),
 			"akeyless_rotated_secret_snowflake":                                  resourceRotatedSecretSnowflake(),
@@ -203,6 +207,9 @@ func Provider() *schema.Provider {
 			"akeyless_target_k8s":                                                resourceK8sTarget(),
 			"akeyless_target_keycloak":                                           resourceKeycloakTarget(),
 			"akeyless_target_ldap":                                               resourceLdapTarget(),
+			"akeyless_target_generic_acme":                                       resourceGenericACMETarget(),
+			"akeyless_target_custom_llm":                                         resourceCustomLLMTarget(),
+			"akeyless_target_alicloud":                                           resourceAliCloudTarget(),
 			"akeyless_target_lets_encrypt":                                       resourceLetsEncryptTarget(),
 			"akeyless_target_linked":                                             resourceLinkedTarget(),
 			"akeyless_target_okta":                                               resourceOktaTarget(),
@@ -230,6 +237,7 @@ func Provider() *schema.Provider {
 			"akeyless_auth":                     dataSourceAuth(),
 			"akeyless_items":                    dataSourceItems(),
 			"akeyless_static_secret":            dataSourceStaticSecret(),
+			"akeyless_scim_status":              dataSourceScimStatus(),
 			"akeyless_secret":                   dataSourceSecret(),
 			"akeyless_auth_method":              dataSourceAuthMethod(),
 			"akeyless_reset_access_key":         dataSourceResetAccessKey(),
@@ -389,7 +397,8 @@ func setAuthBody(authBody *akeyless_api.Auth, loginObj interface{}, authType log
 		return nil
 	case JwtLogin:
 		accessID := withEnvFallback(login["access_id"].(string), "AKEYLESS_ACCESS_ID")
-		jwt := withEnvFallback(login["jwt"].(string), "AKEYLESS_AUTH_JWT")
+		// a JWT read from a file usually ends with a newline, which the server rejects
+		jwt := strings.TrimSpace(withEnvFallback(login["jwt"].(string), "AKEYLESS_AUTH_JWT"))
 		if accessID == "" || jwt == "" {
 			return fmt.Errorf("access_id and jwt are required (directly or via AKEYLESS_ACCESS_ID/AKEYLESS_AUTH_JWT)")
 		}

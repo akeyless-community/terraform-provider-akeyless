@@ -34,6 +34,7 @@ Gets K8S Auth config data source
 - `k8s_host` (String) K8SHost is the url string for the kubernetes API
 - `k8s_issuer` (String) K8SIssuer is the claim that specifies who issued the Kubernetes token
 - `k8s_pub_keys_pem` (Set of String) K8SPublicKeysPEM is the list of public key in PEM format
+- `k8s_tls_server_name` (String) The hostname used to verify the Kubernetes API server certificate and sent as TLS SNI, instead of the host in k8s_host. Requires Gateway 5.10.0 or later.
 - `k8s_token_reviewer_jwt` (String) K8STokenReviewerJWT is the bearer for clusterApiTypeK8s, used during TokenReview API call
 - `protection_key` (String) The name of the key that protects the K8S Auth config
 - `rancher_api_key` (String) RancherApiKey the bear token for clusterApiTypeRancher

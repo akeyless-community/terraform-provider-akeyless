@@ -17,13 +17,21 @@ Remote access config
 
 ### Optional
 
+- `allow_agent_forwarding` (String) Allow SSH agent forwarding through the bastion, so a session can hop on to further hosts [true/false]
+- `allow_port_forwarding` (String) Allow SSH port forwarding through the bastion [true/false]
+- `allowed_access_ids` (Set of String) Access IDs allowed to open Remote Access sessions. When the list is not empty, only the listed access IDs can connect. Remove all access IDs to clear the list
 - `allowed_ssh_url` (String) Specify a valid SSH-URL to tunnel to SSH session
 - `allowed_urls` (String) List of valid URLs to redirect from the Portal back to the remote access server (in a comma-delimited list)
+- `blocked_access_ids` (Set of String) Access IDs refused Remote Access sessions, even when allowed. Remove all access IDs to clear the list
+- `capture_keystrokes` (String) Record every keystroke exactly as entered in SSH session logs, including input typed at hidden prompts such as password prompts [true/false]
+- `capture_output` (String) Include the target's terminal output in SSH session logs. When set to false, only executed commands are recorded [true/false]
 - `default_session_ttl_minutes` (String) Default session TTL in minutes
 - `hide_session_recording` (String) Specifies whether to show/hide if the session is currently recorded [true/false]
 - `kexalgs` (String) Decide which algorithm will be used as part of the SSH initial hand-shake process
 - `keyboard_layout` (String) Enable support for additional keyboard layouts
 - `legacy_ssh_algorithm` (String) Signs SSH certificates using legacy ssh-rsa-cert-01@openssh.com signing algorithm [true/false]
+- `mask_patterns` (Set of String) Additional RE2 regular expressions for redacting values from SSH session logs. Remove all patterns to clear the custom patterns
+- `mask_secrets` (String) Redact values that match known secret formats in SSH session logs, replacing them with [masked] [true/false]
 - `rdp_target_configuration` (String) Specify the usernameSubClaim that exists inside the IDP JWT, e.g. email
 - `retry` (Block List, Max: 1) Retry this resource's operations when the error matches error_message_regex or the HTTP status is in retry_on_status_codes. Overrides the provider retry block. See the Customized Retry guide. (see [below for nested schema](#nestedblock--retry))
 - `ssh_target_configuration` (String) Specify the usernameSubClaim that exists inside the IDP JWT, e.g. email
@@ -42,5 +50,3 @@ Optional:
 - `max_interval_seconds` (Number) Maximum wait between retries, in seconds.
 - `max_retries` (Number) Maximum number of retries after the first attempt.
 - `retry_on_status_codes` (List of Number) HTTP status codes of the failed API call that trigger a retry, for example 429 or 503.
-
-

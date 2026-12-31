@@ -53,6 +53,12 @@ func resourceGatewayUpdateCache() *schema.Resource {
 				Description: "Secure backup interval in minutes. To ensure service continuity in case of power cycle and network outage secrets will be backed up periodically per backup interval",
 				Default:     "1",
 			},
+			"cache_item_metadata": {
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+				Description: "Serve item metadata (describe-item and classic key details) from an on-demand cache, refreshed after the minimum fetching interval [true/false]",
+			},
 			"cache_encryption_key": {
 				Type:        schema.TypeString,
 				Computed:    true,
@@ -116,6 +122,12 @@ func resourceGatewayUpdateCacheRead(d *schema.ResourceData, m interface{}) error
 			return err
 		}
 	}
+	if rOut.CacheItemMetadata != nil {
+		err := d.Set("cache_item_metadata", strconv.FormatBool(*rOut.CacheItemMetadata))
+		if err != nil {
+			return err
+		}
+	}
 
 	return nil
 }
@@ -131,6 +143,7 @@ func resourceGatewayUpdateCacheUpdate(d *schema.ResourceData, m interface{}) err
 	enableProactive := d.Get("enable_proactive").(string)
 	minimumFetchInterval := d.Get("minimum_fetch_interval").(string)
 	backupInterval := d.Get("backup_interval").(string)
+	cacheItemMetadata := d.Get("cache_item_metadata").(string)
 
 	body := akeyless_api.GatewayUpdateCache{
 		Token: &token,
@@ -140,6 +153,7 @@ func resourceGatewayUpdateCacheUpdate(d *schema.ResourceData, m interface{}) err
 	common.GetAkeylessPtr(&body.EnableProactive, enableProactive)
 	common.GetAkeylessPtr(&body.MinimumFetchInterval, minimumFetchInterval)
 	common.GetAkeylessPtr(&body.BackupInterval, backupInterval)
+	common.GetAkeylessPtr(&body.CacheItemMetadata, cacheItemMetadata)
 
 	_, resp, err := client.GatewayUpdateCache(ctx).Body(body).Execute()
 	if err != nil {
@@ -204,6 +218,12 @@ func resourceGatewayUpdateCacheImport(d *schema.ResourceData, m interface{}) ([]
 	}
 	if rOut.NewProactiveCacheEnable != nil {
 		err := d.Set("new_proactive_cache_enable", *rOut.NewProactiveCacheEnable)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if rOut.CacheItemMetadata != nil {
+		err := d.Set("cache_item_metadata", strconv.FormatBool(*rOut.CacheItemMetadata))
 		if err != nil {
 			return nil, err
 		}
