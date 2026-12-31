@@ -847,7 +847,7 @@ func TestTargetLetsEncryptResourceDnsChallenge(t *testing.T) {
 
 // testAcmeDnsTarget checks that the DNS-01 propagation settings are saved on create and cleared on update.
 // The server refuses to delete an ACME target that uses the DNS challenge without force-deletion, so terraform
-// destroy fails. Until the server is fixed, the last check deletes the target and destroy finds nothing to delete.
+// destroy fails. Until the server is fixed (ASM-24378), the last check deletes the target and destroy finds nothing to delete.
 func testAcmeDnsTarget(t *testing.T, resourceName, targetPath, config, configUpdate string) {
 	resource.Test(t, resource.TestCase{
 		ProviderFactories: providerFactories,
